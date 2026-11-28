@@ -1390,5 +1390,101 @@
     "price": 25729.4,
     "message": "PUT (post-0.60R exit) reached 100% R level (25729.4)",
     "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T30",
+    "event_type": "ENTRY_CANDLE",
+    "event_ts_ist": "2026-11-27 10:15 IST",
+    "recorded_at_ist": "2026-11-28 21:19:49 IST",
+    "direction": "SHORT",
+    "level_pct": 0,
+    "price": 25801.0,
+    "message": "Entry candle PUT @ 25801.0 (SL=25872.6, Target=25758.04)",
+    "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T31",
+    "event_type": "MILESTONE_50PCT",
+    "event_ts_ist": "2026-11-27 10:30 IST",
+    "recorded_at_ist": "2026-11-28 21:19:57 IST",
+    "direction": "SHORT",
+    "level_pct": 50,
+    "price": 25765.2,
+    "message": "PUT reached 50% R target level (25765.2)",
+    "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T31",
+    "event_type": "MILESTONE_60PCT",
+    "event_ts_ist": "2026-11-27 10:30 IST",
+    "recorded_at_ist": "2026-11-28 21:19:58 IST",
+    "direction": "SHORT",
+    "level_pct": 60,
+    "price": 25758.04,
+    "message": "PUT reached 60% R target level (25758.04)",
+    "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T31",
+    "event_type": "EXIT_TARGET",
+    "event_ts_ist": "2026-11-27 10:30 IST",
+    "recorded_at_ist": "2026-11-28 21:19:58 IST",
+    "direction": "SHORT",
+    "level_pct": 60,
+    "price": 25758.04,
+    "message": "PUT 0.60R Target hit @ 25758.04",
+    "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T31",
+    "event_type": "MILESTONE_70PCT",
+    "event_ts_ist": "2026-11-27 10:45 IST",
+    "recorded_at_ist": "2026-11-28 21:19:58 IST",
+    "direction": "SHORT",
+    "level_pct": 70,
+    "price": 25750.88,
+    "message": "PUT (post-0.60R exit) reached 70% R level (25750.88)",
+    "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T31",
+    "event_type": "MILESTONE_80PCT",
+    "event_ts_ist": "2026-11-27 10:45 IST",
+    "recorded_at_ist": "2026-11-28 21:19:58 IST",
+    "direction": "SHORT",
+    "level_pct": 80,
+    "price": 25743.72,
+    "message": "PUT (post-0.60R exit) reached 80% R level (25743.72)",
+    "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T31",
+    "event_type": "MILESTONE_90PCT",
+    "event_ts_ist": "2026-11-27 10:45 IST",
+    "recorded_at_ist": "2026-11-28 21:19:58 IST",
+    "direction": "SHORT",
+    "level_pct": 90,
+    "price": 25736.56,
+    "message": "PUT (post-0.60R exit) reached 90% R level (25736.56)",
+    "index": "NIFTY50"
+  },
+  {
+    "session_date": "2026-11-27",
+    "trade_id": "NIFTY50-2026-11-27-T31",
+    "event_type": "MILESTONE_100PCT",
+    "event_ts_ist": "2026-11-27 11:00 IST",
+    "recorded_at_ist": "2026-11-28 21:19:58 IST",
+    "direction": "SHORT",
+    "level_pct": 100,
+    "price": 25729.4,
+    "message": "PUT (post-0.60R exit) reached 100% R level (25729.4)",
+    "index": "NIFTY50"
   }
 ]

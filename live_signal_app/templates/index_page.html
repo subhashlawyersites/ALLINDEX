@@ -374,6 +374,66 @@
       font-size: 12px;
       color: #94a3b8;
     }
+  
+    .glass-emboss-blocks {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .glass-emboss-block {
+      height: 10px;
+      border-radius: 3px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .glass-emboss-block.is-active {
+      background: linear-gradient(180deg, #6ee7b7, #10b981);
+      border-color: rgba(209, 250, 229, 0.75);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.45);
+    }
+    .glass-emboss-block.is-bump {
+      transform: translateY(-3px) scaleY(1.25);
+      background: linear-gradient(180deg, #fde68a, #f59e0b);
+      border-color: #fef3c7;
+    }
+    .glass-digital-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid rgba(125, 211, 252, 0.25);
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .glass-big-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .glass-big-modal.is-open {
+      display: flex;
+    }
+    .glass-big-modal-box {
+      width: min(640px, 96vw);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(125, 211, 252, 0.4);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
   </style>
 
   <div class="tv-backdrop" id="tvTelemetryBackdrop"></div>
@@ -478,12 +538,23 @@
             <text class="tv-tick-label" x="208" y="129">150%</text>
             <g id="targetShadowNeedle" transform="rotate(-90 120 116)">
               <line x1="120" y1="116" x2="120" y2="44" stroke="#86efac" class="tv-needle-shd" />
-            </g>
+            <line x1="102.19" y1="32.40" x2="97.55" y2="18.14" stroke="#fbbf24" stroke-width="2.2"></line><text x="106.51" y="45.72" class="glass-dial-tick-lbl" fill="#fbbf24" font-weight="800">60%</text></g>
             <g id="targetLiveNeedle" transform="rotate(-90 120 116)">
               <line x1="120" y1="116" x2="120" y2="35" stroke="#f97316" class="tv-needle-cur" />
               <circle cx="120" cy="116" r="6" fill="#f8fafc" stroke="#0f172a" stroke-width="2" />
             </g>
           </svg>
+      <div class="glass-emboss-blocks" id="glassEmbossBlocks" aria-hidden="true">
+        <span class="glass-emboss-block"></span><span class="glass-emboss-block"></span>
+        <span class="glass-emboss-block"></span><span class="glass-emboss-block"></span>
+        <span class="glass-emboss-block"></span><span class="glass-emboss-block"></span>
+        <span class="glass-emboss-block"></span><span class="glass-emboss-block"></span>
+        <span class="glass-emboss-block"></span><span class="glass-emboss-block"></span>
+      </div>
+      <div class="glass-digital-bar" id="glassDigitalReadout">
+        <span id="glassDigitalPctText" style="color:#34d399;font-weight:800;">TGT: 0.0% | SL: 0.0%</span>
+        <button type="button" class="glass-telemetry-btn" id="glassOpenBigModalBtn">Bigger View</button>
+      </div>
         </div>
         <div class="tv-odo-window">
           <div class="tv-gauge-val" id="targetNeedlePct">0.0%</div>
@@ -1250,45 +1321,84 @@
 </script>
 <!-- CLEAN_SINGLE_METER_LOOP_END -->
 <!-- GLASS_MOVABLE_CARD_START -->
+<div id="glassOverlayBackdrop" class="glass-overlay-backdrop" aria-hidden="true"></div>
 <section id="glassTelemetryCard" class="glass-telemetry-card" aria-label="Glassy Telemetry Gauge Card">
   <style>
+    .glass-overlay-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1040;
+      background: rgba(2, 6, 23, 0.80);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+    }
+    .glass-overlay-backdrop.is-open {
+      display: block;
+    }
     .glass-telemetry-card {
       position: relative;
       margin: 14px 0 18px;
       border-radius: 18px;
       background:
-        radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.22), transparent 44%),
-        radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.18), transparent 45%),
-        radial-gradient(circle at 50% 100%, rgba(244, 63, 94, 0.14), transparent 55%),
-        linear-gradient(155deg, rgba(15, 23, 42, 0.86), rgba(6, 11, 22, 0.94));
-      backdrop-filter: blur(14px) saturate(145%);
-      -webkit-backdrop-filter: blur(14px) saturate(145%);
-      border: 1px solid rgba(186, 230, 253, 0.28);
+        radial-gradient(circle at 12% 8%, rgba(250, 204, 21, 0.16), transparent 44%),
+        radial-gradient(circle at 75% 12%, rgba(16, 185, 129, 0.22), transparent 48%),
+        radial-gradient(circle at 92% 92%, rgba(56, 189, 248, 0.16), transparent 52%),
+        linear-gradient(155deg, rgba(15, 23, 42, 0.94), rgba(6, 11, 22, 0.98));
+      backdrop-filter: blur(16px) saturate(155%);
+      -webkit-backdrop-filter: blur(16px) saturate(155%);
+      border: 1.5px solid rgba(186, 230, 253, 0.34);
       box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.52),
-        inset 0 1px 0 rgba(255, 255, 255, 0.22),
-        inset 0 -2px 6px rgba(2, 6, 23, 0.85);
+        0 18px 42px rgba(0, 0, 0, 0.60),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        inset 0 -2px 8px rgba(2, 6, 23, 0.90);
       color: #f8fafc;
       overflow: hidden;
       user-select: none;
       font-variant-numeric: tabular-nums;
+      transition: transform 0.22s ease, box-shadow 0.25s ease;
+    }
+    .glass-telemetry-card.is-expanded {
+      position: fixed;
+      top: 50% !important;
+      left: 50% !important;
+      transform: translate(-50%, -50%);
+      width: min(1000px, 95vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      z-index: 1050 !important;
+      margin: 0;
+      border-radius: 22px;
+      border: 2px solid rgba(110, 231, 183, 0.65);
+      box-shadow:
+        0 30px 75px rgba(0, 0, 0, 0.88),
+        0 0 40px rgba(16, 185, 129, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.36);
     }
     .glass-telemetry-hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
       padding: 10px 14px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
-      border-bottom: 1px solid rgba(186, 230, 253, 0.18);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.02));
+      border-bottom: 1px solid rgba(186, 230, 253, 0.20);
       cursor: move;
+    }
+    .glass-telemetry-card.is-expanded .glass-telemetry-hdr {
+      cursor: default;
+      padding: 14px 18px;
     }
     .glass-telemetry-title {
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.03em;
       color: #f8fafc;
-      text-shadow: 0 1px 8px rgba(56, 189, 248, 0.35);
+      text-shadow: 0 1px 8px rgba(52, 211, 153, 0.4);
+    }
+    .glass-telemetry-card.is-expanded .glass-telemetry-title {
+      font-size: 16px;
     }
     .glass-telemetry-actions {
       display: flex;
@@ -1298,24 +1408,24 @@
     .glass-telemetry-btn {
       padding: 4px 10px;
       font-size: 12px;
-      font-weight: 600;
-      border-radius: 7px;
-      border: 1px solid rgba(186, 230, 253, 0.32);
-      background: linear-gradient(180deg, rgba(51, 65, 85, 0.85), rgba(15, 23, 42, 0.95));
+      font-weight: 700;
+      border-radius: 8px;
+      border: 1px solid rgba(186, 230, 253, 0.38);
+      background: linear-gradient(180deg, rgba(51, 65, 85, 0.92), rgba(15, 23, 42, 0.98));
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.18),
-        0 3px 10px rgba(0, 0, 0, 0.35);
+        inset 0 1px 0 rgba(255, 255, 255, 0.25),
+        0 3px 10px rgba(0, 0, 0, 0.40);
       color: #f8fafc;
       cursor: pointer;
     }
     .glass-telemetry-btn:hover {
-      background: linear-gradient(180deg, rgba(14, 165, 233, 0.45), rgba(30, 41, 59, 0.98));
-      border-color: rgba(125, 211, 252, 0.65);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.50), rgba(30, 41, 59, 0.98));
+      border-color: rgba(110, 231, 183, 0.85);
     }
     .glass-telemetry-body {
       padding: 14px;
       display: grid;
-      grid-template-columns: 250px 1fr;
+      grid-template-columns: 292px 1fr;
       gap: 18px;
       align-items: center;
     }
@@ -1323,22 +1433,22 @@
       display: none;
     }
     .glass-telemetry-card.is-expanded .glass-telemetry-body {
-      grid-template-columns: 310px 1fr;
-      padding: 18px;
-      gap: 22px;
+      grid-template-columns: 410px 1fr;
+      padding: 22px;
+      gap: 26px;
     }
     .glass-dial-shell {
       position: relative;
-      padding: 8px 8px 4px;
-      border-radius: 16px;
+      padding: 10px;
+      border-radius: 20px;
       background:
-        radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.16), transparent 62%),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(2, 6, 23, 0.78));
-      border: 1px solid rgba(186, 230, 253, 0.24);
+        radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.92) 74%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(2, 6, 23, 0.92));
+      border: 2px solid rgba(186, 230, 253, 0.42);
       box-shadow:
-        inset 0 2px 10px rgba(0, 0, 0, 0.72),
-        inset 0 1px 0 rgba(255, 255, 255, 0.20),
-        0 8px 22px rgba(0, 0, 0, 0.42);
+        inset 0 3px 14px rgba(0, 0, 0, 0.88),
+        inset 0 1px 0 rgba(255, 255, 255, 0.30),
+        0 12px 26px rgba(0, 0, 0, 0.55);
     }
     .glass-dial-svg {
       display: block;
@@ -1346,20 +1456,124 @@
       height: auto;
       overflow: visible;
     }
+    .glass-10pct-block {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease, opacity 0.14s ease;
+    }
+    .glass-10pct-block.is-near {
+      filter: brightness(1.42) contrast(1.15) drop-shadow(0 0 7px rgba(255, 255, 255, 0.75));
+    }
     .glass-dial-tick-lbl {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 9.5px;
-      font-weight: 700;
-      fill: #cbd5e1;
+      font-size: 9.2px;
+      font-weight: 800;
+      fill: #f8fafc;
       text-anchor: middle;
       dominant-baseline: central;
+    }
+    .glass-dial-tick-lbl.is-60 {
+      fill: #fde047;
+      font-size: 11px;
+      font-weight: 900;
     }
     .glass-dial-tick-lbl.is-100 {
       fill: #34d399;
       font-size: 10.5px;
+      font-weight: 900;
     }
     .glass-dial-tick-lbl.is-ext {
-      fill: #38bdf8;
+      fill: #7dd3fc;
+    }
+    .glass-telemetry-card.is-expanded .glass-dial-tick-lbl {
+      font-size: 10.5px;
+    }
+    .glass-telemetry-card.is-expanded .glass-dial-tick-lbl.is-60,
+    .glass-telemetry-card.is-expanded .glass-dial-tick-lbl.is-100 {
+      font-size: 12px;
+    }
+    .glass-ten-strip {
+      display: grid;
+      grid-template-columns: repeat(15, 1fr);
+      gap: 3px;
+      margin-top: 8px;
+      padding: 6px;
+      border-radius: 11px;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(186, 230, 253, 0.24);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.82);
+    }
+    .glass-ten-pill {
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        inset 0 -2px 2px rgba(0, 0, 0, 0.45),
+        0 2px 4px rgba(0, 0, 0, 0.45);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease, box-shadow 0.14s ease;
+      opacity: 0.42;
+    }
+    .glass-ten-pill.is-lit {
+      opacity: 1;
+      filter: brightness(1.18) saturate(1.2);
+    }
+    .glass-ten-pill.is-emboss {
+      opacity: 1;
+      transform: translateY(-4px) scale(1.12);
+      filter: brightness(1.48) contrast(1.18) saturate(1.35);
+      border-color: #ffffff;
+      box-shadow:
+        0 0 12px rgba(255, 255, 255, 0.8),
+        0 5px 10px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      z-index: 2;
+    }
+    .glass-digital-cluster {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .glass-digital-window {
+      padding: 6px 9px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.96), rgba(15, 23, 42, 0.92));
+      border: 1px solid rgba(186, 230, 253, 0.32);
+      box-shadow:
+        inset 0 2px 8px rgba(0, 0, 0, 0.88),
+        0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .glass-digital-lbl {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      line-height: 1.1;
+    }
+    .glass-digital-big {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.15;
+      color: #34d399;
+      text-shadow: 0 0 14px rgba(52, 211, 153, 0.65);
+    }
+    .glass-telemetry-card.is-expanded .glass-digital-big {
+      font-size: 34px;
+    }
+    .glass-digital-sl-big {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #fb7185;
+      text-shadow: 0 0 12px rgba(251, 113, 133, 0.55);
+    }
+    .glass-telemetry-card.is-expanded .glass-digital-sl-big {
+      font-size: 24px;
     }
     .glass-odo-strip {
       display: flex;
@@ -1369,33 +1583,33 @@
       margin-top: 6px;
       padding: 5px 8px;
       border-radius: 9px;
-      background: rgba(2, 6, 23, 0.82);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75);
+      background: rgba(2, 6, 23, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.78);
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 11px;
     }
     .glass-odo-val {
       font-weight: 800;
       color: #34d399;
-      text-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
+      text-shadow: 0 0 10px rgba(52, 211, 153, 0.6);
     }
     .glass-odo-sl {
       font-weight: 800;
       color: #fb7185;
-      text-shadow: 0 0 10px rgba(251, 113, 133, 0.5);
+      text-shadow: 0 0 10px rgba(251, 113, 133, 0.55);
     }
     #glassCardNeedle {
       transform-box: fill-box;
       transform-origin: 50% 100%;
       transition: none;
-      filter: drop-shadow(0 0 7px rgba(52, 211, 153, 0.85)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.75));
+      filter: drop-shadow(0 0 9px rgba(52, 211, 153, 0.95)) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85));
     }
     #glassCardSlNeedle {
       transform-box: fill-box;
       transform-origin: 50% 100%;
       transition: none;
-      filter: drop-shadow(0 0 6px rgba(251, 113, 133, 0.78)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
+      filter: drop-shadow(0 0 7px rgba(251, 113, 133, 0.88)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.78));
     }
     .glass-meters-stack {
       display: grid;
@@ -1412,9 +1626,9 @@
     .glass-side-box {
       padding: 10px 12px;
       border-radius: 12px;
-      background: rgba(15, 23, 42, 0.68);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      background: rgba(15, 23, 42, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .glass-side-top {
       display: flex;
@@ -1433,17 +1647,17 @@
       display: flex;
       justify-content: space-between;
       font-size: 11px;
-      color: #94a3b8;
+      color: #cbd5e1;
       margin-bottom: 4px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     .glass-emboss-rail {
       position: relative;
-      height: 12px;
+      height: 14px;
       border-radius: 999px;
-      background: rgba(2, 6, 23, 0.75);
-      border: 1px solid rgba(148, 163, 184, 0.20);
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.68), 0 1px 0 rgba(255, 255, 255, 0.08);
+      background: rgba(2, 6, 23, 0.82);
+      border: 1px solid rgba(186, 230, 253, 0.24);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.12);
       overflow: visible;
     }
     .glass-emboss-shd {
@@ -1453,7 +1667,7 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      opacity: 0.38;
+      opacity: 0.45;
       pointer-events: none;
       transition: none;
     }
@@ -1463,53 +1677,79 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.40), 0 0 9px rgba(16, 185, 129, 0.28);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.55),
+        inset 0 -2px 2px rgba(0, 0, 0, 0.35),
+        0 0 12px rgba(52, 211, 153, 0.45);
       transition: none;
     }
     .glass-emboss-ptr {
       position: absolute;
       top: -3px;
-      width: 2px;
-      height: 18px;
+      width: 2.5px;
+      height: 20px;
       background: #ffffff;
       border-radius: 2px;
-      box-shadow: 0 0 6px rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.98);
       z-index: 4;
       transform: translateX(-1px);
       transition: none;
     }
-    .g-tgt-fill { background: linear-gradient(90deg, #0ea5e9, #10b981); }
-    .g-tgt-shd  { background: #34d399; }
-    .g-ext-fill { background: linear-gradient(90deg, #3b82f6, #6366f1); }
-    .g-ext-shd  { background: #60a5fa; }
-    .g-sl-fill  { background: linear-gradient(90deg, #f97316, #ef4444); }
-    .g-sl-shd   { background: #fb7185; }
-    .g-slo-fill { background: linear-gradient(90deg, #e11d48, #be123c); }
-    .g-slo-shd  { background: #fda4af; }
+    .g-tgt-fill { background: linear-gradient(90deg, #facc15, #22c55e, #10b981); }
+    .g-tgt-shd  { background: #fde047; }
+    .g-ext-fill { background: linear-gradient(90deg, #10b981, #38bdf8, #a855f7); }
+    .g-ext-shd  { background: #7dd3fc; }
+    .g-sl-fill  { background: linear-gradient(90deg, #fb923c, #ef4444, #e11d48); }
+    .g-sl-shd   { background: #fda4af; }
+    .g-slo-fill { background: linear-gradient(90deg, #e11d48, #be123c, #9f1239); }
+    .g-slo-shd  { background: #fecdd3; }
     .glass-side-foot {
       display: flex;
       justify-content: space-between;
       gap: 8px;
       margin-top: 7px;
       font-size: 11px;
-      color: #94a3b8;
+      color: #cbd5e1;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .glass-quick-sim {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      font-size: 11.5px;
+    }
+    .glass-speed-select {
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid rgba(186, 230, 253, 0.35);
+      background: rgba(2, 6, 23, 0.92);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
     }
     .glass-card-meta {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 12px;
-      color: #cbd5e1;
+      color: #e2e8f0;
       margin-top: 10px;
       padding: 7px 10px;
       border-radius: 8px;
-      background: rgba(2, 6, 23, 0.50);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(2, 6, 23, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.18);
     }
   </style>
 
   <div class="glass-telemetry-hdr" id="glassCardDragHandle">
-    <span class="glass-telemetry-title">SuperSpeedo Telemetry ? Target &amp; SL Embossed Gauges</span>
+    <span class="glass-telemetry-title">SuperSpeedo Telemetry — 10% Embossed Profit/Loss Blocks</span>
     <div class="glass-telemetry-actions">
+      <button type="button" class="glass-telemetry-btn" id="glassCardTestNeedleBtn">Test Needle</button>
       <button type="button" class="glass-telemetry-btn" id="glassCardJumpTopBtn">Jump to Top</button>
       <button type="button" class="glass-telemetry-btn" id="glassCardExpandBtn">Expand</button>
       <button type="button" class="glass-telemetry-btn" id="glassCardCollapseBtn">Collapse</button>
@@ -1518,54 +1758,64 @@
 
   <div class="glass-telemetry-body">
     <div class="glass-dial-shell">
-      <svg class="glass-dial-svg" viewBox="0 0 260 146" aria-hidden="true">
+      <svg class="glass-dial-svg" viewBox="0 0 260 144" aria-hidden="true">
         <defs>
-          <linearGradient id="glassArcBaseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35" />
-            <stop offset="66%" stop-color="#34d399" stop-opacity="0.42" />
-            <stop offset="100%" stop-color="#fb7185" stop-opacity="0.42" />
-          </linearGradient>
           <linearGradient id="glassNeedleBeam" x1="0%" y1="100%" x2="0%" y2="0%">
-            <stop offset="0%" stop-color="#a7f3d0" />
-            <stop offset="55%" stop-color="#34d399" />
-            <stop offset="100%" stop-color="#ffffff" />
+            <stop offset="0%" stop-color="#fde047"></stop>
+            <stop offset="48%" stop-color="#34d399"></stop>
+            <stop offset="100%" stop-color="#ffffff"></stop>
           </linearGradient>
           <radialGradient id="glassHubCap" cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stop-color="#ffffff" />
-            <stop offset="55%" stop-color="#bae6fd" />
-            <stop offset="100%" stop-color="#0284c7" />
+            <stop offset="0%" stop-color="#ffffff"></stop>
+            <stop offset="55%" stop-color="#bae6fd"></stop>
+            <stop offset="100%" stop-color="#0284c7"></stop>
           </radialGradient>
         </defs>
 
-        <!-- Wide embossed outer & inner bezel track -->
-        <path d="M 24 118 A 106 106 0 0 1 236 118" fill="none" stroke="rgba(2,6,23,0.75)" stroke-width="22" stroke-linecap="round" />
-        <path d="M 24 118 A 106 106 0 0 1 236 118" fill="none" stroke="url(#glassArcBaseGrad)" stroke-width="16" stroke-linecap="round" />
-        <path d="M 38 118 A 92 92 0 0 1 222 118" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" stroke-dasharray="3 4" />
+        <!-- Embossed outer metallic track & every-10% P/L colour blocks (0%..150%) -->
+        <path d="M 24 116 A 106 106 0 0 1 236 116" fill="none" stroke="rgba(2,6,23,0.90)" stroke-width="26" stroke-linecap="round"></path>
+        <g id="glassDialColorBlocks"></g>
+        <path d="M 38 116 A 92 92 0 0 1 222 116" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.5" stroke-dasharray="3 4"></path>
 
-        <!-- Scale ticks & percentage labels (0% to 150% across -90deg..+90deg) -->
+        <!-- Scale ticks, 60% milestone & percentage labels (0% to 150%) -->
         <g id="glassDialTicks"></g>
+        <g id="glassDialMilestone60"></g>
 
-        <!-- Secondary SL needle (bright crimson-rose) -->
+        <!-- Secondary SL needle (crimson-rose) -->
         <g id="glassCardSlNeedle" style="transform: rotate(-90deg);">
-          <polygon points="127,118 133,118 131.2,40 128.8,40" fill="#fb7185" opacity="0.92" />
-          <circle cx="130" cy="40" r="2.6" fill="#ffe4e6" />
+          <polygon points="127,116 133,116 131.2,40 128.8,40" fill="#fb7185" opacity="0.95"></polygon>
+          <circle cx="130" cy="40" r="2.7" fill="#ffe4e6"></circle>
         </g>
 
-        <!-- Primary Target needle (thick luminous emerald/cyan beam) -->
+        <!-- Primary Target needle (bright high-contrast beam) -->
         <g id="glassCardNeedle" style="transform: rotate(-90deg);">
-          <polygon points="125.5,120 134.5,120 132,23 128,23" fill="url(#glassNeedleBeam)" />
-          <line x1="130" y1="116" x2="130" y2="25" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity="0.9" />
-          <circle cx="130" cy="23" r="3.4" fill="#ffffff" />
+          <polygon points="125,118 135,118 131.6,21 128.4,21" fill="url(#glassNeedleBeam)" stroke="#ffffff" stroke-width="0.6"></polygon>
+          <line x1="130" y1="114" x2="130" y2="23" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" opacity="0.98"></line>
+          <circle cx="130" cy="21" r="3.6" fill="#ffffff" stroke="#059669" stroke-width="1.1"></circle>
         </g>
 
         <!-- Embossed center hub -->
-        <circle cx="130" cy="118" r="12" fill="rgba(15,23,42,0.95)" stroke="rgba(186,230,253,0.55)" stroke-width="2" />
-        <circle cx="130" cy="118" r="7.5" fill="url(#glassHubCap)" />
+        <circle cx="130" cy="116" r="12" fill="rgba(15,23,42,0.96)" stroke="rgba(253,224,71,0.85)" stroke-width="2"></circle>
+        <circle cx="130" cy="116" r="7.5" fill="url(#glassHubCap)"></circle>
       </svg>
+
+      <!-- 15 shining 10%-step clay/glass blocks (0-10% up to 140-150%) that emboss as needle approaches -->
+      <div class="glass-ten-strip" id="glassTenPercentBlocks" aria-hidden="true"></div>
+
+      <div class="glass-digital-cluster">
+        <div class="glass-digital-window">
+          <span class="glass-digital-lbl">TGT DIGITAL %</span>
+          <span class="glass-digital-big" id="glassDigitalPctBig">0.0%</span>
+        </div>
+        <div class="glass-digital-window">
+          <span class="glass-digital-lbl">SL DIGITAL %</span>
+          <span class="glass-digital-sl-big" id="glassDigitalSlBig">0.0%</span>
+        </div>
+      </div>
 
       <div class="glass-odo-strip">
         <span>TGT <span class="glass-odo-val" id="glassOdoTgt">0.0%</span></span>
-        <span>SL <span class="glass-odo-sl" id="glassOdoSl">0.0%</span></span>
+        <span>60% Mark &middot; SL <span class="glass-odo-sl" id="glassOdoSl">0.0%</span></span>
       </div>
     </div>
 
@@ -1573,7 +1823,7 @@
       <div class="glass-meters-stack">
         <div class="glass-side-box">
           <div class="glass-side-top">
-            <span style="color:#34d399;">Target Excursion</span>
+            <span style="color:#34d399;">Target Excursion (Profit)</span>
             <span id="glassCardTgtSummary">0.0%</span>
           </div>
           <div class="glass-zone-grid">
@@ -1602,7 +1852,7 @@
 
         <div class="glass-side-box">
           <div class="glass-side-top">
-            <span style="color:#fb7185;">SL Risk Excursion</span>
+            <span style="color:#fb7185;">SL Risk Excursion (Loss)</span>
             <span id="glassCardSlSummary">0.0%</span>
           </div>
           <div class="glass-zone-grid">
@@ -1630,6 +1880,17 @@
         </div>
       </div>
 
+      <div class="glass-quick-sim" id="glassQuickSimBar">
+        <button type="button" class="glass-telemetry-btn" id="glassRunSimBtn">Run 30m Sim</button>
+        <select id="glassSimSpeedSelect" class="glass-speed-select" aria-label="Simulation speed">
+          <option value="1">1x (30m)</option>
+          <option value="10">10x (3m)</option>
+          <option value="60" selected>60x (30s)</option>
+          <option value="120">120x (15s)</option>
+        </select>
+        <span id="glassQuickSimStatus" style="color:#7dd3fc;font-weight:700;font-family:monospace;">00:00 / 30:00</span>
+      </div>
+
       <div class="glass-card-meta" id="glassCardMetaText">Waiting for status snapshot...</div>
     </div>
   </div>
@@ -1641,7 +1902,9 @@
   window.__glassTelemetryCardInit = true;
 
   const card = document.getElementById("glassTelemetryCard");
+  const backdrop = document.getElementById("glassOverlayBackdrop");
   const handle = document.getElementById("glassCardDragHandle");
+  const testNeedleBtn = document.getElementById("glassCardTestNeedleBtn");
   const jumpTopBtn = document.getElementById("glassCardJumpTopBtn");
   const expandBtn = document.getElementById("glassCardExpandBtn");
   const collapseBtn = document.getElementById("glassCardCollapseBtn");
@@ -1649,40 +1912,120 @@
   const slNeedle = document.getElementById("glassCardSlNeedle");
   const metaTxt = document.getElementById("glassCardMetaText");
   const ticksGroup = document.getElementById("glassDialTicks");
+  const blocksGroup = document.getElementById("glassDialColorBlocks");
+  const milestone60Group = document.getElementById("glassDialMilestone60");
+  const tenStrip = document.getElementById("glassTenPercentBlocks");
 
-  // Build crisp odometer/speedometer ticks (0%..150% across -90deg..+90deg)
+  const cx = 130, cy = 116, rArc = 105;
+  function polarPt(pct, radius) {
+    const deg = -90 + (Math.max(0, Math.min(150, pct)) / 150) * 180;
+    const rad = (deg - 90) * (Math.PI / 180);
+    return {
+      x: cx + Math.cos(rad) * radius,
+      y: cy + Math.sin(rad) * radius,
+      cos: Math.cos(rad),
+      sin: Math.sin(rad),
+      deg
+    };
+  }
+
+  // Vivid Profit/Loss palette every 10% across 0%..150% (15 blocks: 0-10, 10-20, ..., 140-150)
+  const TEN_PCT_COLORS = [
+    "#38bdf8", // 0-10%  early entry / sky
+    "#2dd4bf", // 10-20% teal
+    "#4ade80", // 20-30% bright green
+    "#22c55e", // 30-40% emerald
+    "#84cc16", // 40-50% lime profit
+    "#a3e635", // 50-60% high profit ramp
+    "#fde047", // 60-70% 60% milestone gold
+    "#facc15", // 70-80% golden profit
+    "#10b981", // 80-90% strong profit
+    "#059669", // 90-100% target zone
+    "#38bdf8", // 100-110% extension cyan
+    "#60a5fa", // 110-120% extension blue
+    "#c084fc", // 120-130% super extension violet
+    "#fb923c", // 130-140% over-extended amber-orange
+    "#fb7185"  // 140-150% extreme / risk edge rose
+  ];
+
+  const arcBlockPaths = [];
+  if (blocksGroup && !blocksGroup.childElementCount) {
+    for (let p = 0; p < 150; p += 10) {
+      const idx = Math.floor(p / 10);
+      const col = TEN_PCT_COLORS[idx] || "#34d399";
+      const p0 = polarPt(p + 0.35, rArc);
+      const p1 = polarPt(p + 9.65, rArc);
+      const sweepDeg = (9.3 / 150) * 180;
+      const largeArc = sweepDeg > 180 ? 1 : 0;
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A ${rArc} ${rArc} 0 ${largeArc} 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", col);
+      path.setAttribute("stroke-width", "18");
+      path.setAttribute("stroke-linecap", "butt");
+      path.setAttribute("opacity", "0.86");
+      path.setAttribute("class", "glass-10pct-block");
+      blocksGroup.appendChild(path);
+      arcBlockPaths.push(path);
+    }
+  }
+
+  const tenPillEls = [];
+  if (tenStrip && !tenStrip.childElementCount) {
+    for (let i = 0; i < 15; i++) {
+      const pill = document.createElement("span");
+      pill.className = "glass-ten-pill";
+      const c = TEN_PCT_COLORS[i] || "#34d399";
+      pill.style.background = `linear-gradient(180deg, #ffffff55, ${c} 38%, ${c} 100%)`;
+      pill.title = `${i * 10}% - ${(i + 1) * 10}%`;
+      tenStrip.appendChild(pill);
+      tenPillEls.push(pill);
+    }
+  }
+
   if (ticksGroup && !ticksGroup.childElementCount) {
-    const cx = 130, cy = 118, rInner = 93, rOuter = 105, rLbl = 76;
-    const majorPcts = [0, 25, 50, 75, 100, 125, 150];
-    for (let pct = 0; pct <= 150; pct += 5) {
+    const rInner = 91, rOuter = 106, rLbl = 74;
+    const majorPcts = [0, 20, 40, 60, 80, 100, 120, 140, 150];
+    for (let pct = 0; pct <= 150; pct += 10) {
       const isMajor = majorPcts.includes(pct);
-      const deg = -90 + (pct / 150) * 180;
-      const rad = (deg - 90) * (Math.PI / 180);
-      const cos = Math.cos(rad);
-      const sin = Math.sin(rad);
-
+      const pt = polarPt(pct, 1);
       const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
       const r0 = isMajor ? rInner - 3 : rInner + 2;
-      tick.setAttribute("x1", (cx + cos * r0).toFixed(2));
-      tick.setAttribute("y1", (cy + sin * r0).toFixed(2));
-      tick.setAttribute("x2", (cx + cos * rOuter).toFixed(2));
-      tick.setAttribute("y2", (cy + sin * rOuter).toFixed(2));
-      tick.setAttribute("stroke", pct >= 100 ? "rgba(56,189,248,0.85)" : "rgba(241,245,249,0.72)");
-      tick.setAttribute("stroke-width", isMajor ? "2.1" : "1.1");
+      tick.setAttribute("x1", (cx + pt.cos * r0).toFixed(2));
+      tick.setAttribute("y1", (cy + pt.sin * r0).toFixed(2));
+      tick.setAttribute("x2", (cx + pt.cos * rOuter).toFixed(2));
+      tick.setAttribute("y2", (cy + pt.sin * rOuter).toFixed(2));
+      tick.setAttribute("stroke", pct === 60 ? "#fde047" : (pct >= 100 ? "rgba(125,211,252,0.95)" : "rgba(255,255,255,0.88)"));
+      tick.setAttribute("stroke-width", pct === 60 ? "3.2" : (isMajor ? "2.2" : "1.2"));
       ticksGroup.appendChild(tick);
 
       if (isMajor) {
         const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        lbl.setAttribute("x", (cx + cos * rLbl).toFixed(2));
-        lbl.setAttribute("y", (cy + sin * rLbl).toFixed(2));
-        lbl.setAttribute("class", `glass-dial-tick-lbl ${pct === 100 ? "is-100" : (pct > 100 ? "is-ext" : "")}`);
+        lbl.setAttribute("x", (cx + pt.cos * rLbl).toFixed(2));
+        lbl.setAttribute("y", (cy + pt.sin * rLbl).toFixed(2));
+        const cls = pct === 60 ? "is-60" : (pct === 100 ? "is-100" : (pct > 100 ? "is-ext" : ""));
+        lbl.setAttribute("class", `glass-dial-tick-lbl ${cls}`);
         lbl.textContent = `${pct}%`;
         ticksGroup.appendChild(lbl);
       }
     }
   }
 
+  if (milestone60Group && !milestone60Group.childElementCount) {
+    const p60 = polarPt(60, rArc + 10);
+    const pin = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    pin.setAttribute("cx", p60.x.toFixed(2));
+    pin.setAttribute("cy", p60.y.toFixed(2));
+    pin.setAttribute("r", "4.4");
+    pin.setAttribute("fill", "#fde047");
+    pin.setAttribute("stroke", "#0f172a");
+    pin.setAttribute("stroke-width", "1.5");
+    milestone60Group.appendChild(pin);
+  }
+
   const el = {
+    bigPct: document.getElementById("glassDigitalPctBig"),
+    bigSl: document.getElementById("glassDigitalSlBig"),
     odoT: document.getElementById("glassOdoTgt"),
     odoS: document.getElementById("glassOdoSl"),
     tSum: document.getElementById("glassCardTgtSummary"),
@@ -1710,8 +2053,46 @@
     sStateTxt: document.getElementById("glassCardSStateTxt")
   };
 
+  function embossBlocksTowardNeedle(pctVal) {
+    const clamped = Math.max(0, Math.min(150, Number(pctVal) || 0));
+    const exactBucket = clamped / 10; // 0.0 .. 15.0
+    const activeIdx = Math.min(14, Math.floor(exactBucket));
+
+    for (let i = 0; i < 15; i++) {
+      const blockCenter = i + 0.5;
+      const dist = Math.abs(exactBucket - blockCenter);
+      const proximity = Math.max(0, 1 - dist / 1.4); // embosses as needle approaches/crosses
+      const isReached = clamped > 0.2 && i <= activeIdx;
+
+      if (tenPillEls[i]) {
+        tenPillEls[i].classList.toggle("is-lit", isReached);
+        tenPillEls[i].classList.toggle("is-emboss", proximity > 0.35 && clamped > 0.2);
+        tenPillEls[i].style.transform = proximity > 0.1 && clamped > 0.2
+          ? `translateY(${(-4 * proximity).toFixed(1)}px) scale(${(1 + 0.12 * proximity).toFixed(3)})`
+          : "";
+      }
+
+      if (arcBlockPaths[i]) {
+        arcBlockPaths[i].classList.toggle("is-near", proximity > 0.4 && clamped > 0.2);
+        arcBlockPaths[i].setAttribute("opacity", isReached ? String(Math.min(1, 0.85 + 0.15 * proximity).toFixed(2)) : "0.42");
+      }
+    }
+  }
+
+  function setOverlayExpanded(expanded) {
+    if (!card) return;
+    card.classList.remove("is-collapsed");
+    if (collapseBtn) collapseBtn.textContent = "Collapse";
+    card.classList.toggle("is-expanded", Boolean(expanded));
+    if (backdrop) backdrop.classList.toggle("is-open", Boolean(expanded));
+    if (expandBtn) expandBtn.textContent = expanded ? "Close Popup" : "Expand";
+  }
+
   function jumpCardToTop() {
     if (!card) return;
+    if (card.classList.contains("is-expanded")) {
+      setOverlayExpanded(false);
+    }
     card.style.left = "0px";
     card.style.top = "0px";
     card.style.zIndex = "30";
@@ -1722,46 +2103,42 @@
     card.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  if (jumpTopBtn) {
-    jumpTopBtn.addEventListener("click", jumpCardToTop);
-  }
-
+  if (jumpTopBtn) jumpTopBtn.addEventListener("click", jumpCardToTop);
   if (expandBtn && card) {
-    expandBtn.addEventListener("click", () => {
-      card.classList.remove("is-collapsed");
-      card.classList.toggle("is-expanded");
-      expandBtn.textContent = card.classList.contains("is-expanded") ? "Compact" : "Expand";
-    });
+    expandBtn.addEventListener("click", () => setOverlayExpanded(!card.classList.contains("is-expanded")));
   }
+  if (backdrop) backdrop.addEventListener("click", () => setOverlayExpanded(false));
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && card && card.classList.contains("is-expanded")) {
+      setOverlayExpanded(false);
+    }
+  });
+
   if (collapseBtn && card) {
     collapseBtn.addEventListener("click", () => {
-      card.classList.remove("is-expanded");
+      if (card.classList.contains("is-expanded")) setOverlayExpanded(false);
       card.classList.toggle("is-collapsed");
       collapseBtn.textContent = card.classList.contains("is-collapsed") ? "Open" : "Collapse";
     });
   }
 
   if (card && handle) {
-    let dragging = false;
-    let startX = 0, startY = 0, origX = 0, origY = 0;
-
+    let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
     handle.addEventListener("pointerdown", (e) => {
+      if (card.classList.contains("is-expanded")) return;
       if (e.target && e.target.closest("button")) return;
       dragging = true;
-      startX = e.clientX;
-      startY = e.clientY;
+      startX = e.clientX; startY = e.clientY;
       origX = parseFloat(card.style.left || "0") || 0;
       origY = parseFloat(card.style.top || "0") || 0;
       card.style.zIndex = "30";
       handle.setPointerCapture(e.pointerId);
     });
-
     handle.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       card.style.left = `${Math.round(origX + (e.clientX - startX))}px`;
       card.style.top = `${Math.round(origY + (e.clientY - startY))}px`;
     });
-
     const endDrag = () => { dragging = false; };
     handle.addEventListener("pointerup", endDrag);
     handle.addEventListener("pointercancel", endDrag);
@@ -1772,57 +2149,10 @@
   let peakT = 0;
   let peakS = 0;
   let lastSig = "";
+  let latestLiveCfg = null;
+  let needleTestRaf = null;
 
-  window.renderGlassTelemetryCard = function(cfg) {
-    if (!cfg) return;
-    const key = String(cfg.tradeKey || "");
-    if (key && activeKey && key !== activeKey) {
-      peakT = 0;
-      peakS = 0;
-    }
-    if (key) activeKey = key;
-
-    const dir = String(cfg.direction || "PUT").toUpperCase();
-    const entry = Number(cfg.entry);
-    const target = Number(cfg.target);
-    const sl = Number(cfg.sl);
-    const spot = Number(cfg.spot);
-    if (![entry, target, spot].every(Number.isFinite)) return;
-
-    const tSpan = Math.abs(target - entry);
-    const sSpan = Number.isFinite(sl) ? Math.abs(entry - sl) : 0;
-
-    let tPct = 0;
-    let sPct = 0;
-    if (dir === "PUT" || dir === "SHORT") {
-      if (tSpan > 0) tPct = Math.max(0, ((entry - spot) / tSpan) * 100);
-      if (sSpan > 0) sPct = Math.max(0, ((spot - entry) / sSpan) * 100);
-    } else {
-      if (tSpan > 0) tPct = Math.max(0, ((spot - entry) / tSpan) * 100);
-      if (sSpan > 0) sPct = Math.max(0, ((entry - spot) / sSpan) * 100);
-    }
-
-    if (tPct > peakT) peakT = tPct;
-    if (sPct > peakS) peakS = sPct;
-
-    const sig = `${dir}|${entry}|${target}|${sl}|${spot.toFixed(2)}|${tPct.toFixed(2)}|${peakT.toFixed(2)}|${sPct.toFixed(2)}|${peakS.toFixed(2)}`;
-    if (sig === lastSig) return;
-    lastSig = sig;
-
-    const tCore = Math.min(100, tPct);
-    const tCorePeak = Math.min(100, peakT);
-    const tOver = Math.max(0, tPct - 100);
-    const tOverPeak = Math.max(0, peakT - 100);
-    const tExtBar = Math.min(100, (tOver / EXT_SPAN_PCT) * 100);
-    const tExtShd = Math.min(100, (tOverPeak / EXT_SPAN_PCT) * 100);
-
-    const sCore = Math.min(100, sPct);
-    const sCorePeak = Math.min(100, peakS);
-    const sOver = Math.max(0, sPct - 100);
-    const sOverPeak = Math.max(0, peakS - 100);
-    const sExtBar = Math.min(100, (sOver / EXT_SPAN_PCT) * 100);
-    const sExtShd = Math.min(100, (sOverPeak / EXT_SPAN_PCT) * 100);
-
+  function applyNeedleVisuals(tPct, sPct) {
     const dialClamped = Math.max(0, Math.min(150, tPct));
     const tgtDeg = (-90 + (dialClamped / 150) * 180).toFixed(2);
     const slClamped = Math.max(0, Math.min(150, sPct));
@@ -1830,52 +2160,151 @@
 
     if (needle) needle.style.transform = `rotate(${tgtDeg}deg)`;
     if (slNeedle) slNeedle.style.transform = `rotate(${slDeg}deg)`;
-
+    if (el.bigPct) {
+      el.bigPct.textContent = `${tPct.toFixed(1)}%`;
+      el.bigPct.style.color = tPct >= 60 ? "#fde047" : "#34d399";
+    }
+    if (el.bigSl) el.bigSl.textContent = `${sPct.toFixed(1)}%`;
     if (el.odoT) el.odoT.textContent = `${tPct.toFixed(1)}%`;
     if (el.odoS) el.odoS.textContent = `${sPct.toFixed(1)}%`;
+    embossBlocksTowardNeedle(tPct);
+  }
 
-    if (el.tSum) el.tSum.textContent = `${tPct.toFixed(1)}%`;
-    if (el.tCoreTxt) el.tCoreTxt.textContent = `${tCore.toFixed(1)}%`;
-    if (el.tCoreShd) el.tCoreShd.style.width = `${tCorePeak.toFixed(2)}%`;
-    if (el.tCoreFill) el.tCoreFill.style.width = `${tCore.toFixed(2)}%`;
-    if (el.tCorePtr) el.tCorePtr.style.left = `${tCore.toFixed(2)}%`;
+  function runNeedleSweepTest() {
+    if (needleTestRaf) cancelAnimationFrame(needleTestRaf);
+    const startSl = Number(el.bigSl && el.bigSl.textContent ? parseFloat(el.bigSl.textContent) : 0) || 0;
+    const durationMs = 2400;
+    const tStart = performance.now();
+    if (testNeedleBtn) testNeedleBtn.classList.add("is-testing");
 
-    if (el.tExtTxt) el.tExtTxt.textContent = `+${tOver.toFixed(1)}%`;
-    if (el.tExtShd) el.tExtShd.style.width = `${tExtShd.toFixed(2)}%`;
-    if (el.tExtFill) el.tExtFill.style.width = `${tExtBar.toFixed(2)}%`;
-    if (el.tExtPtr) el.tExtPtr.style.left = `${tExtBar.toFixed(2)}%`;
+    function step(now) {
+      const u = Math.min(1, (now - tStart) / durationMs);
+      let simPct = 0;
+      if (u < 0.65) {
+        simPct = (u / 0.65) * 150;
+      } else {
+        const backU = (u - 0.65) / 0.35;
+        simPct = 150 * (1 - backU);
+      }
+      applyNeedleVisuals(simPct, startSl);
+      if (u < 1) {
+        needleTestRaf = requestAnimationFrame(step);
+      } else {
+        needleTestRaf = null;
+        if (testNeedleBtn) testNeedleBtn.classList.remove("is-testing");
+        if (latestLiveCfg) {
+          lastSig = "";
+          window.renderGlassTelemetryCard(latestLiveCfg);
+        }
+      }
+    }
+    needleTestRaf = requestAnimationFrame(step);
+  }
+
+  if (testNeedleBtn) testNeedleBtn.addEventListener("click", runNeedleSweepTest);
+
+  
+
+  window.renderGlassTelemetryCard = function(cfg) {
+    if (!cfg) return;
+    latestLiveCfg = Object.assign({}, cfg);
+    const key = String(cfg.tradeKey || "");
+    if (key && activeKey && key !== activeKey) {
+      peakT = 0;
+      peakS = 0;
+    }
+    if (key) activeKey = key;
+
+    const entry = Number(cfg.entry);
+    const target = Number(cfg.target);
+    const sl = Number.isFinite(Number(cfg.sl)) ? Number(cfg.sl) : null;
+    const spot = Number(cfg.spot);
+    const dir = String(cfg.direction || "PUT").toUpperCase();
+    const isShort = dir === "PUT" || dir === "SHORT";
+
+    const hasValidLevels = Number.isFinite(entry) && Number.isFinite(target) && Number.isFinite(spot) && Math.abs(target - entry) > 1e-6;
+    let rawTPct = 0;
+    let rawSPct = 0;
+
+    if (hasValidLevels) {
+      const tgtMove = isShort ? (entry - spot) : (spot - entry);
+      const tgtSpan = Math.abs(target - entry);
+      rawTPct = Math.max(0, (tgtMove / tgtSpan) * 100);
+
+      if (sl !== null && Math.abs(sl - entry) > 1e-6) {
+        const slMove = isShort ? (spot - entry) : (entry - spot);
+        const slSpan = Math.abs(sl - entry);
+        rawSPct = Math.max(0, (slMove / slSpan) * 100);
+      }
+    }
+
+    if (rawTPct > peakT) peakT = rawTPct;
+    if (rawSPct > peakS) peakS = rawSPct;
+
+    const sig = `${key}|${rawTPct.toFixed(2)}|${rawSPct.toFixed(2)}|${peakT.toFixed(2)}|${peakS.toFixed(2)}|${spot}`;
+    if (sig === lastSig) return;
+    lastSig = sig;
+
+    applyNeedleVisuals(rawTPct, rawSPct);
+
+    const tCorePct = Math.max(0, Math.min(100, rawTPct));
+    const tCorePeakPct = Math.max(0, Math.min(100, peakT));
+    const tExtRaw = Math.max(0, rawTPct - 100);
+    const tExtPeakRaw = Math.max(0, peakT - 100);
+    const tExtPct = Math.max(0, Math.min(100, (tExtRaw / EXT_SPAN_PCT) * 100));
+    const tExtPeakPct = Math.max(0, Math.min(100, (tExtPeakRaw / EXT_SPAN_PCT) * 100));
+
+    if (el.tSum) el.tSum.textContent = `${rawTPct.toFixed(1)}%`;
+    if (el.tCoreTxt) el.tCoreTxt.textContent = `${tCorePct.toFixed(1)}%`;
+    if (el.tCoreFill) el.tCoreFill.style.width = `${tCorePct.toFixed(1)}%`;
+    if (el.tCoreShd) el.tCoreShd.style.width = `${tCorePeakPct.toFixed(1)}%`;
+    if (el.tCorePtr) el.tCorePtr.style.left = `${tCorePct.toFixed(1)}%`;
+
+    if (el.tExtTxt) el.tExtTxt.textContent = `+${tExtRaw.toFixed(1)}%`;
+    if (el.tExtFill) el.tExtFill.style.width = `${tExtPct.toFixed(1)}%`;
+    if (el.tExtShd) el.tExtShd.style.width = `${tExtPeakPct.toFixed(1)}%`;
+    if (el.tExtPtr) el.tExtPtr.style.left = `${tExtPct.toFixed(1)}%`;
 
     if (el.tPeakTxt) el.tPeakTxt.textContent = `Peak: ${peakT.toFixed(1)}%`;
     if (el.tStateTxt) {
-      const pull = peakT - tPct;
-      el.tStateTxt.textContent = tPct > 100 ? "Extended" : (pull > 0.5 ? `-${pull.toFixed(1)}%` : "Live");
+      el.tStateTxt.textContent = rawTPct >= 100 ? "Target+ Ext" : (rawTPct >= 60 ? "60%+ Zone" : (rawTPct > 0 ? "Advancing" : "Idle"));
     }
 
-    if (el.sSum) el.sSum.textContent = `${sPct.toFixed(1)}%`;
-    if (el.sCoreTxt) el.sCoreTxt.textContent = `${sCore.toFixed(1)}%`;
-    if (el.sCoreShd) el.sCoreShd.style.width = `${sCorePeak.toFixed(2)}%`;
-    if (el.sCoreFill) el.sCoreFill.style.width = `${sCore.toFixed(2)}%`;
-    if (el.sCorePtr) el.sCorePtr.style.left = `${sCore.toFixed(2)}%`;
+    const sCorePct = Math.max(0, Math.min(100, rawSPct));
+    const sCorePeakPct = Math.max(0, Math.min(100, peakS));
+    const sExtRaw = Math.max(0, rawSPct - 100);
+    const sExtPeakRaw = Math.max(0, peakS - 100);
+    const sExtPct = Math.max(0, Math.min(100, (sExtRaw / EXT_SPAN_PCT) * 100));
+    const sExtPeakPct = Math.max(0, Math.min(100, (sExtPeakRaw / EXT_SPAN_PCT) * 100));
 
-    if (el.sExtTxt) el.sExtTxt.textContent = `+${sOver.toFixed(1)}%`;
-    if (el.sExtShd) el.sExtShd.style.width = `${sExtShd.toFixed(2)}%`;
-    if (el.sExtFill) el.sExtFill.style.width = `${sExtBar.toFixed(2)}%`;
-    if (el.sExtPtr) el.sExtPtr.style.left = `${sExtBar.toFixed(2)}%`;
+    if (el.sSum) el.sSum.textContent = `${rawSPct.toFixed(1)}%`;
+    if (el.sCoreTxt) el.sCoreTxt.textContent = `${sCorePct.toFixed(1)}%`;
+    if (el.sCoreFill) el.sCoreFill.style.width = `${sCorePct.toFixed(1)}%`;
+    if (el.sCoreShd) el.sCoreShd.style.width = `${sCorePeakPct.toFixed(1)}%`;
+    if (el.sCorePtr) el.sCorePtr.style.left = `${sCorePct.toFixed(1)}%`;
+
+    if (el.sExtTxt) el.sExtTxt.textContent = `+${sExtRaw.toFixed(1)}%`;
+    if (el.sExtFill) el.sExtFill.style.width = `${sExtPct.toFixed(1)}%`;
+    if (el.sExtShd) el.sExtShd.style.width = `${sExtPeakPct.toFixed(1)}%`;
+    if (el.sExtPtr) el.sExtPtr.style.left = `${sExtPct.toFixed(1)}%`;
 
     if (el.sPeakTxt) el.sPeakTxt.textContent = `Peak: ${peakS.toFixed(1)}%`;
     if (el.sStateTxt) {
-      const rec = peakS - sPct;
-      el.sStateTxt.textContent = sPct > 100 ? "Overrun" : (rec > 0.5 ? `-${rec.toFixed(1)}%` : "Live");
+      el.sStateTxt.textContent = rawSPct >= 100 ? "SL Breached" : (rawSPct > 0 ? "Risk Pullback" : "Safe");
     }
 
     if (metaTxt) {
-      const slStr = Number.isFinite(sl) ? sl.toFixed(2) : "-";
-      metaTxt.textContent = `${dir} | Entry ${entry.toFixed(2)} | Tgt ${target.toFixed(2)} | SL ${slStr} | Spot ${spot.toFixed(2)}`;
+      const slStr = sl !== null ? sl.toFixed(2) : "N/A";
+      metaTxt.textContent =
+        `${key || "TRADE"} [${dir}] | Spot: ${Number.isFinite(spot) ? spot.toFixed(2) : "-"} | ` +
+        `Entry: ${Number.isFinite(entry) ? entry.toFixed(2) : "-"} -> Tgt: ${Number.isFinite(target) ? target.toFixed(2) : "-"} | SL: ${slStr}`;
     }
   };
 })();
 </script>
 <!-- GLASS_MOVABLE_CARD_END -->
+<script src="{{ url_for('static', filename='js/telemetry_sim.js') }}"></script>
+<script src="{{ url_for('static', filename='js/critical_alerts_log.js') }}"></script>
 {% endblock %}
 
 {% block scripts %}
@@ -2326,5 +2755,150 @@
   renderTargetProgressChart();
   loadSmaChart();
   reloadIndexAnalytics(1);
+
+  (function attachDialExtrasHook() {
+    const openBigBtn = document.getElementById("glassOpenBigModalBtn");
+    const closeBigBtn = document.getElementById("glassCloseBigModalBtn");
+    const bigModal = document.getElementById("glassBigViewModal");
+    const bigBody = document.getElementById("glassBigModalBody");
+    const bigTitle = document.getElementById("glassBigModalTitle");
+    const blocks = Array.from(document.querySelectorAll("#glassEmbossBlocks .glass-emboss-block"));
+    const digText = document.getElementById("glassDigitalPctText");
+
+    if (openBigBtn && bigModal) {
+      openBigBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const card = document.getElementById("glassTelemetryCard");
+        if (bigTitle) bigTitle.textContent = "Telemetry Expanded View";
+        if (bigBody) {
+          bigBody.innerHTML = (digText ? digText.textContent + "<br><br>" : "") +
+            (card ? card.innerText.replace(/\n+/g, "<br>") : "No telemetry snapshot yet.");
+        }
+        bigModal.classList.add("is-open");
+      });
+    }
+    if (closeBigBtn && bigModal) {
+      closeBigBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        bigModal.classList.remove("is-open");
+      });
+    }
+    if (bigModal) {
+      bigModal.addEventListener("click", (e) => {
+        if (e.target === bigModal) bigModal.classList.remove("is-open");
+      });
+    }
+
+    const origRender = window.renderGlassTelemetryCard;
+    if (typeof origRender === "function" && !origRender.__dialExtrasWrapped) {
+      const wrapped = function(cfg) {
+        const res = origRender.apply(this, arguments);
+        try {
+          const entry = Number(cfg && cfg.entry) || 24500;
+          const target = Number(cfg && cfg.target) || 24350;
+          const sl = Number.isFinite(Number(cfg && cfg.sl)) ? Number(cfg.sl) : entry + 75;
+          const spot = Number.isFinite(Number(cfg && cfg.spot)) ? Number(cfg.spot) : entry;
+          const isShort = String((cfg && cfg.direction) || "PUT").toUpperCase() === "PUT" ||
+                          String((cfg && cfg.direction) || "").toUpperCase() === "SHORT";
+          const tgtSpan = Math.max(0.01, Math.abs(target - entry));
+          const slSpan = Math.max(0.01, Math.abs(sl - entry));
+          const tPct = Math.max(0, isShort ? ((entry - spot) / tgtSpan) * 100 : ((spot - entry) / tgtSpan) * 100);
+          const sPct = Math.max(0, isShort ? ((spot - entry) / slSpan) * 100 : ((entry - spot) / slSpan) * 100);
+
+          if (digText) {
+            digText.textContent = `TGT: ${tPct.toFixed(1)}% | SL: ${sPct.toFixed(1)}% | SPOT: ${spot.toFixed(2)}`;
+          }
+          if (blocks.length > 0) {
+            const activeIdx = Math.min(blocks.length - 1, Math.floor((Math.min(tPct, 100) / 100) * blocks.length));
+            blocks.forEach((b, i) => {
+              b.classList.toggle("is-active", i <= activeIdx && tPct > 0.5);
+              b.classList.toggle("is-bump", i === activeIdx && tPct > 0.5);
+            });
+          }
+          if (bigModal && bigModal.classList.contains("is-open") && bigBody) {
+            bigBody.innerHTML = `Trade: <b>${(cfg && cfg.tradeKey) || "-"}</b><br>` +
+              `Direction: <b>${(cfg && cfg.direction) || "-"}</b><br>` +
+              `Entry: <b>${entry.toFixed(2)}</b> | Target: <b>${target.toFixed(2)}</b> | SL: <b>${sl.toFixed(2)}</b><br>` +
+              `Spot: <b>${spot.toFixed(2)}</b><br>` +
+              `Target Progress: <b>${tPct.toFixed(1)}%</b> | SL Progress: <b>${sPct.toFixed(1)}%</b>`;
+          }
+        } catch (_) {}
+        return res;
+      };
+      wrapped.__dialExtrasWrapped = true;
+      window.renderGlassTelemetryCard = wrapped;
+    }
+  })();
+
+
+  (function attachSharpDialHook() {
+    const openBigBtn = document.getElementById("glassOpenBigModalBtn");
+    const closeBigBtn = document.getElementById("glassCloseBigModalBtn");
+    const bigModal = document.getElementById("glassBigViewModal");
+    const bigBody = document.getElementById("glassBigModalBody");
+    const bigTitle = document.getElementById("glassBigModalTitle");
+    const blocks = Array.from(document.querySelectorAll("#glassEmbossBlocks .glass-emboss-block"));
+    const digText = document.getElementById("glassDigitalPctText");
+
+    if (openBigBtn && bigModal) {
+      openBigBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (bigModal) bigModal.classList.add("is-open");
+      });
+    }
+    if (closeBigBtn && bigModal) {
+      closeBigBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        bigModal.classList.remove("is-open");
+      });
+    }
+    if (bigModal) {
+      bigModal.addEventListener("click", (e) => {
+        if (e.target === bigModal) bigModal.classList.remove("is-open");
+      });
+    }
+
+    const origRender = window.renderGlassTelemetryCard;
+    if (typeof origRender === "function" && !origRender.__sharpDialHooked) {
+      const wrapped = function(cfg) {
+        const res = origRender.apply(this, arguments);
+        try {
+          const entry = Number(cfg && cfg.entry) || 24500;
+          const target = Number(cfg && cfg.target) || 24350;
+          const sl = Number.isFinite(Number(cfg && cfg.sl)) ? Number(cfg.sl) : entry + 75;
+          const spot = Number.isFinite(Number(cfg && cfg.spot)) ? Number(cfg.spot) : entry;
+          const dir = String((cfg && cfg.direction) || "PUT").toUpperCase();
+          const isShort = dir === "PUT" || dir === "SHORT";
+          const tgtSpan = Math.max(0.01, Math.abs(target - entry));
+          const slSpan = Math.max(0.01, Math.abs(sl - entry));
+          const tPct = Math.max(0, isShort ? ((entry - spot) / tgtSpan) * 100 : ((spot - entry) / tgtSpan) * 100);
+          const sPct = Math.max(0, isShort ? ((spot - entry) / slSpan) * 100 : ((entry - spot) / slSpan) * 100);
+
+          if (digText) {
+            digText.textContent = `TGT: ${tPct.toFixed(1)}% | SL: ${sPct.toFixed(1)}% | SPOT: ${spot.toFixed(2)}`;
+            digText.style.color = sPct > tPct && sPct > 15 ? "#fb7185" : "#34d399";
+          }
+          if (blocks.length > 0) {
+            const clamped = Math.min(100, Math.max(0, tPct));
+            const activeIdx = clamped > 0.5 ? Math.min(blocks.length - 1, Math.floor((clamped / 100) * blocks.length)) : -1;
+            blocks.forEach((b, i) => {
+              b.classList.toggle("is-active", activeIdx >= 0 && i <= activeIdx);
+              b.classList.toggle("is-bump", activeIdx >= 0 && i === activeIdx);
+            });
+          }
+          if (bigTitle) bigTitle.textContent = `Telemetry Expanded — ${(cfg && cfg.tradeKey) || "LIVE"} (${dir})`;
+          if (bigBody) {
+            bigBody.innerHTML =
+              `Entry: <b>${entry.toFixed(2)}</b> &nbsp;|&nbsp; Target: <b>${target.toFixed(2)}</b> &nbsp;|&nbsp; SL: <b>${sl.toFixed(2)}</b><br>` +
+              `Spot: <b>${spot.toFixed(2)}</b> &nbsp;|&nbsp; Target Progress: <b>${tPct.toFixed(1)}%</b> &nbsp;|&nbsp; SL Progress: <b>${sPct.toFixed(1)}%</b>`;
+          }
+        } catch (_) {}
+        return res;
+      };
+      wrapped.__sharpDialHooked = true;
+      window.renderGlassTelemetryCard = wrapped;
+    }
+  })();
+
 </script>
 {% endblock %}

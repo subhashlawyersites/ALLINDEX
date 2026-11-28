@@ -54,5 +54,21 @@
     "type": "MILESTONE_100PCT",
     "severity": "good",
     "message": "PUT (post-0.60R exit) reached 100% R level (25729.4)"
+  },
+  {
+    "id": "1795880989129_8",
+    "time": "2026-11-27 10:15 IST",
+    "index": "NIFTY50",
+    "type": "CONFIRMED_PUT",
+    "severity": "good",
+    "message": "NIFTY50 confirmed CONFIRMED_PUT @ 25801.0"
+  },
+  {
+    "id": "1795880989149_9",
+    "time": "2026-11-27 10:15 IST",
+    "index": "NIFTY50",
+    "type": "TRADE_MONITOR_STARTED",
+    "severity": "good",
+    "message": "Monitoring PUT entry=25801.0 SL=25872.6 Target=25758.04"
   }
 ]

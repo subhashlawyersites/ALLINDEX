@@ -589,25 +589,77 @@
 
   <div id="morphDrawerBackdrop" class="morph-backdrop" aria-hidden="true"></div>
   <div id="morphStickyShell" class="morph-shell">
+  <style>
+    #topLiveFeedBar.feed-bar {
+      padding: 5px 14px;
+      gap: 8px;
+      min-height: 0;
+    }
+    #topLiveFeedBar .feed-group {
+      padding: 2px 7px;
+      gap: 5px;
+      border-radius: 10px;
+    }
+    .feed-slot-cluster {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .feed-slot-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px !important;
+      font-size: 0.78rem !important;
+      line-height: 1.15;
+    }
+    .feed-slot-drawer {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-left: 4px;
+      padding: 3px 6px;
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--panel) 88%, #020617 12%);
+      border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+      box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+    }
+    .feed-slot-cluster.is-open .feed-slot-drawer {
+      display: inline-flex;
+    }
+    .feed-slot-drawer .btn {
+      padding: 3px 8px !important;
+      font-size: 0.76rem !important;
+      line-height: 1.15;
+    }
+  </style>
   <div id="topLiveFeedBar" class="feed-bar" role="status">
     <div class="feed-group">
       <span class="badge good" id="topFeedAlertBadge">LIVE FEED</span>
-      <strong id="topFeedAllottedText">Live Feed Connection Allotted to {{ active_feed_index or 'NIFTY50' }}</strong>
-      <span class="spot-live-wrap" data-spot-initial-loading="1">&middot; Spot: <strong id="topActiveFeedSpot" class="pos" data-track-delta>--</strong><span id="topFeedSpotSpinner" class="global-spinner" style="width:12px;height:12px;margin-left:6px;display:inline-block;" aria-hidden="true"></span><span id="topFeedSpotBar" class="spot-mini-progress loading" aria-hidden="true"></span></span>
-      <span class="muted" id="topActiveFeedMeta"></span>
+      <strong id="topFeedAllottedText">Live Feed Connection Allotted to NIFTY50</strong>
+      <span class="spot-live-wrap" data-spot-initial-loading="1">&middot; Spot: <strong id="topActiveFeedSpot" class="pos" data-track-delta="" data-prev-num="25607.2">25607.20</strong><span id="topFeedSpotSpinner" class="global-spinner" style="width: 12px; height: 12px; margin-left: 6px; display: none;" aria-hidden="true"></span><span id="topFeedSpotBar" class="spot-mini-progress" aria-hidden="true"></span></span>
+      <span class="muted" id="topActiveFeedMeta">&middot; CONFIRMED_PUT &middot; SESSION_CACHED_15M</span>
     </div>
     <div class="feed-group">
-      <span class="muted">Feed Slot:</span>
-      <button type="button" class="btn" data-topbar-feed="NIFTY50" onclick="window.switchLiveFeedIndex('NIFTY50')">Feed: NIFTY 50</button>
-      <button type="button" class="btn" data-topbar-feed="SENSEX" onclick="window.switchLiveFeedIndex('SENSEX')">Feed: SENSEX</button>
-      <button type="button" class="btn" data-topbar-feed="BANKNIFTY" onclick="window.switchLiveFeedIndex('BANKNIFTY')">Feed: BANKNIFTY</button>
-      <button type="button" class="btn" data-topbar-feed="FINNIFTY" onclick="window.switchLiveFeedIndex('FINNIFTY')">Feed: FINNIFTY</button>
+      <div class="feed-slot-cluster" id="topFeedSlotCluster">
+        <button type="button" class="btn feed-slot-trigger" id="topFeedSlotToggleBtn" aria-expanded="false" aria-controls="topFeedSlotDrawer" onclick="(function(btn){var box=btn.closest('.feed-slot-cluster');var open=!box.classList.contains('is-open');box.classList.toggle('is-open',open);btn.setAttribute('aria-expanded',open?'true':'false');})(this)">
+          <span>Feed Slot</span>
+          <span aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="feed-slot-drawer" id="topFeedSlotDrawer">
+          <button type="button" class="btn primary" data-topbar-feed="NIFTY50" onclick="window.switchLiveFeedIndex('NIFTY50')">Feed: NIFTY 50</button>
+          <button type="button" class="btn" data-topbar-feed="SENSEX" onclick="window.switchLiveFeedIndex('SENSEX')">Feed: SENSEX</button>
+          <button type="button" class="btn" data-topbar-feed="BANKNIFTY" onclick="window.switchLiveFeedIndex('BANKNIFTY')">Feed: BANKNIFTY</button>
+          <button type="button" class="btn" data-topbar-feed="FINNIFTY" onclick="window.switchLiveFeedIndex('FINNIFTY')">Feed: FINNIFTY</button>
+        </div>
+      </div>
     </div>
   </div>
 
   <header class="morph-header" id="morphMainHeader">
     <div class="morph-brand-row">
-      <span class="badge">MULTI-MORPH NAV</span>
+      
       <button type="button" class="morph-hamburger" id="morphHamburgerBtn" aria-expanded="false" aria-controls="morphDrawerPanel" aria-label="Toggle navigation menu">
         <span>&#9776;</span>
         <span id="morphHamburgerLabel">Menu</span>
