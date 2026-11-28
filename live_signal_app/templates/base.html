@@ -41,9 +41,27 @@
       color: var(--text);
       line-height: 1.5;
     }
+    .morph-shell {
+      position: sticky;
+      top: 0;
+      z-index: 950;
+      transform: translateY(0);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+      will-change: transform;
+    }
+    .morph-shell.is-scroll-hidden {
+      transform: translateY(calc(-100% - 4px));
+    }
     .feed-bar {
-      background: var(--panel-2);
-      border-bottom: 1px solid var(--border);
+      background:
+        linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(16, 185, 129, 0.08)),
+        color-mix(in srgb, var(--panel-2) 78%, transparent);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, rgba(186, 230, 253, 0.35));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 6px 18px rgba(2, 6, 23, 0.22);
       padding: 8px 18px;
       display: flex;
       flex-wrap: wrap;
@@ -52,39 +70,270 @@
       gap: 10px;
       font-size: 0.84rem;
     }
-    .feed-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    header {
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 11px 18px;
+    .feed-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--panel) 58%, transparent);
+      border: 1px solid color-mix(in srgb, var(--border) 65%, rgba(255, 255, 255, 0.12));
+      box-shadow:
+        inset 2px 2px 5px rgba(2, 6, 23, 0.28),
+        inset -2px -2px 5px rgba(255, 255, 255, 0.06);
+    }
+    header.morph-header {
+      background:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.16), transparent 45%),
+        radial-gradient(circle at 88% 0%, rgba(168, 85, 247, 0.12), transparent 45%),
+        color-mix(in srgb, var(--panel) 80%, transparent);
+      backdrop-filter: blur(16px) saturate(145%);
+      -webkit-backdrop-filter: blur(16px) saturate(145%);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, rgba(186, 230, 253, 0.32));
+      box-shadow:
+        0 10px 26px rgba(2, 6, 23, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      padding: 10px 18px;
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
       justify-content: space-between;
     }
+    .morph-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: auto;
+    }
+    .morph-hamburger {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      background: linear-gradient(145deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      box-shadow:
+        0 4px 12px rgba(2, 132, 199, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        inset 0 -2px 3px rgba(3, 105, 161, 0.55);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    .morph-hamburger:active {
+      transform: scale(0.96);
+    }
+    .morph-drawer-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex: 1 1 auto;
+    }
+    .nav-groups-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .nav-group-box {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 16px;
+      background: color-mix(in srgb, var(--panel-2) 76%, transparent);
+      border: 1px solid color-mix(in srgb, var(--border) 72%, rgba(255, 255, 255, 0.14));
+      box-shadow:
+        4px 4px 10px rgba(2, 6, 23, 0.24),
+        -2px -2px 6px rgba(255, 255, 255, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .nav-group-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.28));
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 0.76rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.25),
+        0 2px 5px rgba(0, 0, 0, 0.2);
+      transition: transform 0.2s ease, background 0.25s ease;
+    }
+    .nav-group-toggle .grp-chev {
+      display: inline-block;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-group-box.is-group-collapsed .grp-chev {
+      transform: rotate(-90deg);
+    }
+    .nav-group-items {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      max-height: 420px;
+      opacity: 1;
+      overflow: hidden;
+      transition: max-height 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+    .nav-group-box.is-group-collapsed .nav-group-items {
+      max-height: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
     .nav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .nav a {
       color: var(--text);
       text-decoration: none;
-      padding: 6px 11px;
-      border-radius: 6px;
-      border: 1px solid transparent;
-      font-size: 0.88rem;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(186, 230, 253, 0.22);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(15, 23, 42, 0.22));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        inset 0 -2px 3px rgba(2, 6, 23, 0.32),
+        0 3px 8px rgba(2, 6, 23, 0.22);
+      font-size: 0.86rem;
+      font-weight: 700;
+      transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
-    .nav a:hover { border-color: var(--border); background: var(--panel-2); }
-    .nav a.active { background: var(--accent); color: #fff; font-weight: 600; }
-    .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.84rem; color: var(--muted); }
-    button.btn, select.ctrl, input.ctrl {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
+    .nav a:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+      box-shadow:
+        0 0 12px rgba(56, 189, 248, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .nav a.active {
+      background: linear-gradient(145deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      border-color: rgba(224, 242, 254, 0.65);
+      font-weight: 800;
+      box-shadow:
+        0 4px 14px rgba(2, 132, 199, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
       font-size: 0.84rem;
+      color: var(--muted);
     }
-    button.btn { cursor: pointer; }
-    button.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    button.btn, select.ctrl, input.ctrl {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--panel-2) 82%, #ffffff 18%), var(--panel-2));
+      color: var(--text);
+      border: 1px solid color-mix(in srgb, var(--border) 70%, rgba(186, 230, 253, 0.3));
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        inset 0 -2px 2px rgba(2, 6, 23, 0.28),
+        0 2px 6px rgba(2, 6, 23, 0.2);
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+    button.btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+    }
+    button.btn:active {
+      transform: translateY(1px);
+    }
+    button.btn.primary {
+      background: linear-gradient(145deg, #22c55e, #0284c7);
+      color: #ffffff;
+      border-color: rgba(224, 242, 254, 0.6);
+      font-weight: 800;
+      box-shadow:
+        0 4px 12px rgba(14, 165, 233, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    .morph-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 940;
+      background: rgba(2, 6, 23, 0.48);
+      backdrop-filter: blur(3px);
+      opacity: 0;
+      transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .morph-backdrop.is-open {
+      display: block;
+      opacity: 1;
+    }
+    @media (max-width: 900px) {
+      .morph-brand-row {
+        width: 100%;
+      }
+      .morph-hamburger {
+        display: inline-flex;
+      }
+      .morph-drawer-panel {
+        display: block;
+        width: 100%;
+        max-height: 0;
+        opacity: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-top: 0;
+        pointer-events: none;
+        transform: translateY(-10px);
+        transition:
+          max-height 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+          transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+          padding-top 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .morph-drawer-panel.is-mobile-open {
+        max-height: 72vh;
+        opacity: 1;
+        padding-top: 8px;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+      .nav-groups-wrap {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .nav-group-box {
+        flex-direction: column;
+        align-items: stretch;
+        border-radius: 14px;
+      }
+      .nav-group-toggle {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .nav-group-items {
+        flex-wrap: wrap;
+      }
+      .meta {
+        margin-top: 8px;
+      }
+    }
     main { max-width: 1280px; margin: 18px auto; padding: 0 16px 48px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-top: 16px; }
@@ -338,6 +587,8 @@
     </div>
   </div>
 
+  <div id="morphDrawerBackdrop" class="morph-backdrop" aria-hidden="true"></div>
+  <div id="morphStickyShell" class="morph-shell">
   <div id="topLiveFeedBar" class="feed-bar" role="status">
     <div class="feed-group">
       <span class="badge good" id="topFeedAlertBadge">LIVE FEED</span>
@@ -354,30 +605,180 @@
     </div>
   </div>
 
-  <header>
-    <nav class="nav" aria-label="Index and page views">
-      <a href="/" class="{{ 'active' if active_nav == 'combined' else '' }}">Combined</a>
-      <a href="/nifty50" class="{{ 'active' if active_nav == 'nifty50' else '' }}">NIFTY 50</a>
-      <a href="/sensex" class="{{ 'active' if active_nav == 'sensex' else '' }}">SENSEX</a>
-      <a href="/banknifty" class="{{ 'active' if active_nav == 'banknifty' else '' }}">BANKNIFTY</a>
-      <a href="/finnifty" class="{{ 'active' if active_nav == 'finnifty' else '' }}">FINNIFTY</a>
-      <a href="/watchlist">Watchlist</a>
-          <a class="nav-link" href="/auth" class="{{ 'active' if active_nav == 'auth' else '' }}">Fyers Auth</a>
-    </nav>
-    <div class="meta">
-      <span class="badge {{ 'good' if fyers_status and fyers_status.connected else 'warn' }}" id="fyersBadge">
-        Fyers: {{ 'CONNECTED' if fyers_status and fyers_status.connected else 'OFFLINE/CSV' }}
-      </span>
-      <button class="btn" type="button" onclick="reconnectFyers()">Connect / Reconnect</button>
-      <button class="btn" type="button" id="soundBtn" onclick="toggleSound()">Sound: ON</button>
-      <button class="btn" type="button" id="popupBtn" onclick="requestPopupPermission()">Popups: CHECK</button>
-      <button class="btn" type="button" onclick="triggerTestAlert()">Test Alert</button>
-      <span>{{ now_str }}</span>
-      <button class="btn" type="button" id="manualRefreshBtn" onclick="window.triggerLivePoll && window.triggerLivePoll()">Refresh Now</button>
-      <span class="badge good" id="liveStreamBadge">STREAM: LIVE</span>
-      <button class="btn" type="button" onclick="toggleTheme()">Theme</button>
+  <header class="morph-header" id="morphMainHeader">
+    <div class="morph-brand-row">
+      <span class="badge">MULTI-MORPH NAV</span>
+      <button type="button" class="morph-hamburger" id="morphHamburgerBtn" aria-expanded="false" aria-controls="morphDrawerPanel" aria-label="Toggle navigation menu">
+        <span>&#9776;</span>
+        <span id="morphHamburgerLabel">Menu</span>
+      </button>
+    </div>
+
+    <div class="morph-drawer-panel" id="morphDrawerPanel">
+      <div class="nav-groups-wrap">
+        <div class="nav-group-box" data-nav-group="indices">
+          <button type="button" class="nav-group-toggle" data-group-toggle="indices">
+            <span>Indices</span>
+            <span class="grp-chev">&#9662;</span>
+          </button>
+          <div class="nav-group-items">
+            <nav class="nav" aria-label="Index and page views">
+              <a href="/" class="{{ 'active' if active_nav == 'combined' else '' }}">Combined</a>
+              <a href="/nifty50" class="{{ 'active' if active_nav == 'nifty50' else '' }}">NIFTY 50</a>
+              <a href="/sensex" class="{{ 'active' if active_nav == 'sensex' else '' }}">SENSEX</a>
+              <a href="/banknifty" class="{{ 'active' if active_nav == 'banknifty' else '' }}">BANKNIFTY</a>
+              <a href="/finnifty" class="{{ 'active' if active_nav == 'finnifty' else '' }}">FINNIFTY</a>
+            </nav>
+          </div>
+        </div>
+
+        <div class="nav-group-box" data-nav-group="account">
+          <button type="button" class="nav-group-toggle" data-group-toggle="account">
+            <span>Watch &amp; Auth</span>
+            <span class="grp-chev">&#9662;</span>
+          </button>
+          <div class="nav-group-items">
+            <nav class="nav" aria-label="Watchlist and authentication">
+              <a href="/watchlist" class="{{ 'active' if active_nav == 'watchlist' else '' }}">Watchlist</a>
+              <a href="/auth" class="{{ 'active' if active_nav == 'auth' else '' }}">Fyers Auth</a>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="meta">
+        <span class="badge {{ 'good' if fyers_status and fyers_status.connected else 'warn' }}" id="fyersBadge">
+          Fyers: {{ 'CONNECTED' if fyers_status and fyers_status.connected else 'OFFLINE/CSV' }}
+        </span>
+        <button class="btn" type="button" onclick="reconnectFyers()">Connect / Reconnect</button>
+        <button class="btn" type="button" id="soundBtn" onclick="toggleSound()">Sound: ON</button>
+        <button class="btn" type="button" id="popupBtn" onclick="requestPopupPermission()">Popups: CHECK</button>
+        <button class="btn" type="button" onclick="triggerTestAlert()">Test Alert</button>
+        <span>{{ now_str }}</span>
+        <button class="btn" type="button" id="manualRefreshBtn" onclick="window.triggerLivePoll && window.triggerLivePoll()">Refresh Now</button>
+        <span class="badge good" id="liveStreamBadge">STREAM: LIVE</span>
+        <button class="btn" type="button" onclick="toggleTheme()">Theme</button>
+      </div>
     </div>
   </header>
+  </div>
+
+  <script>
+    (() => {
+      if (window.__morphNavInit) return;
+      window.__morphNavInit = true;
+
+      const shell = document.getElementById("morphStickyShell");
+      const hamburger = document.getElementById("morphHamburgerBtn");
+      const hamburgerLabel = document.getElementById("morphHamburgerLabel");
+      const drawer = document.getElementById("morphDrawerPanel");
+      const backdrop = document.getElementById("morphDrawerBackdrop");
+
+      let mobileOpen = false;
+      let pushedHistoryState = false;
+      let ignoreNextPopstate = false;
+
+      function syncDrawerUi(open) {
+        mobileOpen = Boolean(open);
+        if (drawer) drawer.classList.toggle("is-mobile-open", mobileOpen);
+        if (backdrop) backdrop.classList.toggle("is-open", mobileOpen);
+        if (hamburger) hamburger.setAttribute("aria-expanded", mobileOpen ? "true" : "false");
+        if (hamburgerLabel) hamburgerLabel.textContent = mobileOpen ? "Close" : "Menu";
+      }
+
+      function openMobileDrawer() {
+        if (mobileOpen) return;
+        syncDrawerUi(true);
+        try {
+          if (window.history && typeof window.history.pushState === "function") {
+            window.history.pushState({ morphNavOpen: true }, "");
+            pushedHistoryState = true;
+          }
+        } catch (_) {}
+      }
+
+      function closeMobileDrawer(fromPopstate = false) {
+        if (!mobileOpen) return;
+        syncDrawerUi(false);
+        if (!fromPopstate && pushedHistoryState) {
+          pushedHistoryState = false;
+          try {
+            ignoreNextPopstate = true;
+            window.history.back();
+          } catch (_) {
+            ignoreNextPopstate = false;
+          }
+        } else {
+          pushedHistoryState = false;
+        }
+      }
+
+      if (hamburger) {
+        hamburger.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (mobileOpen) closeMobileDrawer(false);
+          else openMobileDrawer();
+        });
+      }
+
+      if (backdrop) {
+        backdrop.addEventListener("click", () => closeMobileDrawer(false));
+      }
+
+      document.addEventListener("pointerdown", (ev) => {
+        if (!mobileOpen) return;
+        const target = ev.target;
+        if (shell && shell.contains(target)) return;
+        closeMobileDrawer(false);
+      }, { passive: true });
+
+      window.addEventListener("popstate", () => {
+        if (ignoreNextPopstate) {
+          ignoreNextPopstate = false;
+          return;
+        }
+        if (mobileOpen) {
+          closeMobileDrawer(true);
+        }
+      });
+
+      document.querySelectorAll("[data-group-toggle]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const box = btn.closest(".nav-group-box");
+          if (!box) return;
+          box.classList.toggle("is-group-collapsed");
+        });
+      });
+
+      let lastScrollY = window.scrollY || window.pageYOffset || 0;
+      let scrollTicking = false;
+
+      function onScrollUpdate() {
+        const curY = window.scrollY || window.pageYOffset || 0;
+        const delta = curY - lastScrollY;
+        if (mobileOpen && Math.abs(delta) > 24) {
+          closeMobileDrawer(false);
+        }
+        if (shell) {
+          if (curY > 72 && delta > 4 && !mobileOpen) {
+            shell.classList.add("is-scroll-hidden");
+          } else if (delta < -4 || curY <= 24) {
+            shell.classList.remove("is-scroll-hidden");
+          }
+        }
+        lastScrollY = Math.max(0, curY);
+        scrollTicking = false;
+      }
+
+      window.addEventListener("scroll", () => {
+        if (!scrollTicking) {
+          scrollTicking = true;
+          window.requestAnimationFrame(onScrollUpdate);
+        }
+      }, { passive: true });
+    })();
+  </script>
 
   <main>
     <div class="banner">
