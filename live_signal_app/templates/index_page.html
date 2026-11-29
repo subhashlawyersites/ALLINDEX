@@ -1,3 +1,90 @@
+<style id="glassAirportBoardStyle">
+  .glass-flap-dock {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.90), rgba(2, 6, 23, 0.95));
+    border: 1px solid rgba(186, 230, 253, 0.24);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(2, 6, 23, 0.45);
+  }
+  .glass-flap-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .glass-flap-heading {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #bae6fd;
+  }
+  .glass-flap-reveal-btn {
+    padding: 2px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(253, 224, 71, 0.45);
+    background: rgba(15, 23, 42, 0.92);
+    color: #fde047;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .glass-flap-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .glass-flap-cell {
+    padding: 5px 6px;
+    border-radius: 7px;
+    background: rgba(2, 6, 23, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.20);
+    text-align: center;
+  }
+  .glass-flap-lbl {
+    display: block;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+  .glass-flap-val {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 18px;
+    perspective: 220px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+  .glass-flap-char {
+    display: inline-block;
+    padding: 1px 2.5px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.98) 50%, rgba(2, 6, 23, 0.99) 51%, rgba(15, 23, 42, 0.96) 100%);
+    border: 1px solid rgba(186, 230, 253, 0.16);
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+    transform-style: preserve-3d;
+  }
+  .glass-flap-char.is-flipping {
+    animation: glassAirportFlip 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes glassAirportFlip {
+    0% { transform: rotateX(0deg); }
+    48% { transform: rotateX(-82deg); filter: brightness(1.35); }
+    52% { transform: rotateX(82deg); filter: brightness(0.85); }
+    100% { transform: rotateX(0deg); filter: brightness(1); }
+  }
+</style>
 {% extends "base.html" %}
 {% block content %}
 
@@ -891,7 +978,7 @@
 
   <div class="glass-telemetry-hdr" id="glassCardDragHandle">
     <span class="glass-telemetry-title">SuperSpeedo Telemetry ? 10% Embossed Profit/Loss Blocks</span>
-    <div class="glass-telemetry-actions">
+    <div class="glass-telemetry-actions"> <span id="dialBlockStepWrap" style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:8px;background:rgba(2,6,23,0.78);border:1px solid rgba(186,230,253,0.28);"><span style="color:#bae6fd;font-size:11px;font-weight:700;">Block %</span><button type="button" class="glass-telemetry-btn" id="dialBlockDecBtn" aria-label="Decrease block percent" style="padding:2px 8px;">-</button><input type="number" id="dialBlockStepInput" min="1" max="150" step="1" value="1" aria-label="Dial block percent value" style="width:48px;padding:2px 4px;border-radius:6px;border:1px solid rgba(186,230,253,0.35);background:rgba(15,23,42,0.95);color:#f8fafc;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:800;text-align:center;" /><button type="button" class="glass-telemetry-btn" id="dialBlockIncBtn" aria-label="Increase block percent" style="padding:2px 8px;">+</button></span>
       <button type="button" class="glass-telemetry-btn" id="glassCardTestNeedleBtn">Test Needle</button>
       <button type="button" class="glass-telemetry-btn" id="glassCardJumpTopBtn">Jump to Top</button>
       <button type="button" class="glass-telemetry-btn" id="glassCardExpandBtn">Expand</button>
@@ -913,12 +1000,26 @@
             <stop offset="55%" stop-color="#bae6fd"></stop>
             <stop offset="100%" stop-color="#0284c7"></stop>
           </radialGradient>
+          <linearGradient id="glassBezelRim" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.48)"></stop>
+            <stop offset="50%" stop-color="rgba(186,230,253,0.18)"></stop>
+            <stop offset="100%" stop-color="rgba(16,185,129,0.42)"></stop>
+          </linearGradient>
+          <radialGradient id="glassDialGloss" cx="50%" cy="18%" r="72%">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.20)"></stop>
+            <stop offset="45%" stop-color="rgba(56,189,248,0.06)"></stop>
+            <stop offset="100%" stop-color="rgba(2,6,23,0.0)"></stop>
+          </radialGradient>
         </defs>
 
-        <!-- Embossed outer metallic track & every-10% P/L colour blocks (0%..150%) -->
-        <path d="M 24 116 A 106 106 0 0 1 236 116" fill="none" stroke="rgba(2,6,23,0.90)" stroke-width="26" stroke-linecap="round"></path>
-        <g id="glassDialColorBlocks"><path d="M 25.00 115.23 A 105 105 0 0 1 27.14 94.92" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 27.46 93.42 A 105 105 0 0 1 33.77 74.00" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 34.39 72.59 A 105 105 0 0 1 44.60 54.91" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 45.51 53.66 A 105 105 0 0 1 59.17 38.49" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 60.32 37.46 A 105 105 0 0 1 76.83 25.45" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 78.17 24.68 A 105 105 0 0 1 96.82 16.38" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 98.29 15.90 A 105 105 0 0 1 118.26 11.66" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 119.79 11.50 A 105 105 0 0 1 140.21 11.50" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 141.74 11.66 A 105 105 0 0 1 161.71 15.90" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 163.18 16.38 A 105 105 0 0 1 181.83 24.68" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 183.17 25.45 A 105 105 0 0 1 199.68 37.46" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 200.83 38.49 A 105 105 0 0 1 214.49 53.66" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 215.40 54.91 A 105 105 0 0 1 225.61 72.59" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 226.23 74.00 A 105 105 0 0 1 232.54 93.42" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 232.86 94.92 A 105 105 0 0 1 235.00 115.23" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path></g>
-        <path d="M 38 116 A 92 92 0 0 1 222 116" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.5" stroke-dasharray="3 4"></path>
+        <!-- Recessed glass backing & outer metallic bezel -->
+        <path d="M 21 116 A 109 109 0 0 1 239 116" fill="none" stroke="url(#glassBezelRim)" stroke-width="30" stroke-linecap="round" opacity="0.72"></path>
+        <path d="M 24 116 A 106 106 0 0 1 236 116" fill="none" stroke="rgba(2,6,23,0.94)" stroke-width="26" stroke-linecap="round"></path>
+        <path d="M 24 116 A 106 106 0 0 1 236 116" fill="url(#glassDialGloss)" stroke="rgba(255,255,255,0.12)" stroke-width="1"></path>
+
+        <!-- Responsive 10% P/L colour blocks (0%..150%) -->
+        <g id="glassDialColorBlocks"><path d="M 25.00 115.91 A 105 105 0 0 1 25.02 113.89" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 25.02 113.71 A 105 105 0 0 1 25.09 111.69" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 25.10 111.52 A 105 105 0 0 1 25.20 109.49" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 25.21 109.32 A 105 105 0 0 1 25.36 107.30" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 25.38 107.13 A 105 105 0 0 1 25.57 105.11" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 25.58 104.94 A 105 105 0 0 1 25.82 102.93" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 25.84 102.75 A 105 105 0 0 1 26.11 100.75" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 26.14 100.57 A 105 105 0 0 1 26.46 98.58" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 26.49 98.40 A 105 105 0 0 1 26.84 96.41" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 26.88 96.24 A 105 105 0 0 1 27.28 94.26" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 27.31 94.08 A 105 105 0 0 1 27.75 92.11" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 27.79 91.94 A 105 105 0 0 1 28.28 89.97" fill="none" stroke="#14b8a6" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 28.32 89.80 A 105 105 0 0 1 28.84 87.85" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 28.89 87.68 A 105 105 0 0 1 29.46 85.74" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 29.51 85.57 A 105 105 0 0 1 30.11 83.64" fill="none" stroke="#818cf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 30.17 83.47 A 105 105 0 0 1 30.81 81.55" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 30.87 81.39 A 105 105 0 0 1 31.55 79.48" fill="none" stroke="#e879f9" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 31.62 79.32 A 105 105 0 0 1 32.34 77.43" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 32.41 77.27 A 105 105 0 0 1 33.17 75.39" fill="none" stroke="#f97316" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 33.24 75.23 A 105 105 0 0 1 34.04 73.37" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 34.11 73.21 A 105 105 0 0 1 34.96 71.37" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 35.03 71.21 A 105 105 0 0 1 35.91 69.39" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 35.99 69.23 A 105 105 0 0 1 36.91 67.43" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 36.99 67.28 A 105 105 0 0 1 37.95 65.49" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 38.03 65.34 A 105 105 0 0 1 39.02 63.58" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 39.11 63.42 A 105 105 0 0 1 40.14 61.68" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 40.23 61.53 A 105 105 0 0 1 41.30 59.81" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 41.39 59.66 A 105 105 0 0 1 42.49 57.97" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 42.59 57.82 A 105 105 0 0 1 43.73 56.15" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 43.83 56.00 A 105 105 0 0 1 45.00 54.35" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 45.10 54.21 A 105 105 0 0 1 46.31 52.59" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 46.42 52.45 A 105 105 0 0 1 47.66 50.85" fill="none" stroke="#14b8a6" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 47.77 50.71 A 105 105 0 0 1 49.04 49.14" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 49.15 49.00 A 105 105 0 0 1 50.46 47.46" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 50.57 47.32 A 105 105 0 0 1 51.91 45.81" fill="none" stroke="#818cf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 52.03 45.68 A 105 105 0 0 1 53.40 44.19" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 53.52 44.06 A 105 105 0 0 1 54.92 42.60" fill="none" stroke="#e879f9" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 55.04 42.47 A 105 105 0 0 1 56.47 41.04" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 56.60 40.92 A 105 105 0 0 1 58.06 39.52" fill="none" stroke="#f97316" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 58.19 39.40 A 105 105 0 0 1 59.68 38.03" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 59.81 37.91 A 105 105 0 0 1 61.32 36.57" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 61.46 36.46 A 105 105 0 0 1 63.00 35.15" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 63.14 35.04 A 105 105 0 0 1 64.71 33.77" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 64.85 33.66 A 105 105 0 0 1 66.45 32.42" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 66.59 32.31 A 105 105 0 0 1 68.21 31.10" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 68.35 31.00 A 105 105 0 0 1 70.00 29.83" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 70.15 29.73 A 105 105 0 0 1 71.82 28.59" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 71.97 28.49 A 105 105 0 0 1 73.66 27.39" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 73.81 27.30 A 105 105 0 0 1 75.53 26.23" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 75.68 26.14 A 105 105 0 0 1 77.42 25.11" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 77.58 25.02 A 105 105 0 0 1 79.34 24.03" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 79.49 23.95 A 105 105 0 0 1 81.28 22.99" fill="none" stroke="#14b8a6" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 81.43 22.91 A 105 105 0 0 1 83.23 21.99" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 83.39 21.91 A 105 105 0 0 1 85.21 21.03" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 85.37 20.96 A 105 105 0 0 1 87.21 20.11" fill="none" stroke="#818cf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 87.37 20.04 A 105 105 0 0 1 89.23 19.24" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 89.39 19.17 A 105 105 0 0 1 91.27 18.41" fill="none" stroke="#e879f9" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 91.43 18.34 A 105 105 0 0 1 93.32 17.62" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 93.48 17.55 A 105 105 0 0 1 95.39 16.87" fill="none" stroke="#f97316" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 95.55 16.81 A 105 105 0 0 1 97.47 16.17" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 97.64 16.11 A 105 105 0 0 1 99.57 15.51" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 99.74 15.46 A 105 105 0 0 1 101.68 14.89" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 101.85 14.84 A 105 105 0 0 1 103.80 14.32" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 103.97 14.28 A 105 105 0 0 1 105.94 13.79" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 106.11 13.75 A 105 105 0 0 1 108.08 13.31" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 108.26 13.28 A 105 105 0 0 1 110.24 12.88" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 110.41 12.84 A 105 105 0 0 1 112.40 12.49" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 112.58 12.46 A 105 105 0 0 1 114.57 12.14" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 114.75 12.11 A 105 105 0 0 1 116.75 11.84" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 116.93 11.82 A 105 105 0 0 1 118.94 11.58" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 119.11 11.57 A 105 105 0 0 1 121.13 11.38" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 121.30 11.36 A 105 105 0 0 1 123.32 11.21" fill="none" stroke="#14b8a6" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 123.49 11.20 A 105 105 0 0 1 125.52 11.10" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 125.69 11.09 A 105 105 0 0 1 127.71 11.02" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 127.89 11.02 A 105 105 0 0 1 129.91 11.00" fill="none" stroke="#818cf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 130.09 11.00 A 105 105 0 0 1 132.11 11.02" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 132.29 11.02 A 105 105 0 0 1 134.31 11.09" fill="none" stroke="#e879f9" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 134.48 11.10 A 105 105 0 0 1 136.51 11.20" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 136.68 11.21 A 105 105 0 0 1 138.70 11.36" fill="none" stroke="#f97316" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 138.87 11.38 A 105 105 0 0 1 140.89 11.57" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 141.06 11.58 A 105 105 0 0 1 143.07 11.82" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 143.25 11.84 A 105 105 0 0 1 145.25 12.11" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 145.43 12.14 A 105 105 0 0 1 147.42 12.46" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 147.60 12.49 A 105 105 0 0 1 149.59 12.84" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 149.76 12.88 A 105 105 0 0 1 151.74 13.28" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 151.92 13.31 A 105 105 0 0 1 153.89 13.75" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 154.06 13.79 A 105 105 0 0 1 156.03 14.28" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 156.20 14.32 A 105 105 0 0 1 158.15 14.84" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 158.32 14.89 A 105 105 0 0 1 160.26 15.46" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 160.43 15.51 A 105 105 0 0 1 162.36 16.11" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 162.53 16.17 A 105 105 0 0 1 164.45 16.81" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 164.61 16.87 A 105 105 0 0 1 166.52 17.55" fill="none" stroke="#14b8a6" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 166.68 17.62 A 105 105 0 0 1 168.57 18.34" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 168.73 18.41 A 105 105 0 0 1 170.61 19.17" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 170.77 19.24 A 105 105 0 0 1 172.63 20.04" fill="none" stroke="#818cf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 172.79 20.11 A 105 105 0 0 1 174.63 20.96" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 174.79 21.03 A 105 105 0 0 1 176.61 21.91" fill="none" stroke="#e879f9" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 176.77 21.99 A 105 105 0 0 1 178.57 22.91" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 178.72 22.99 A 105 105 0 0 1 180.51 23.95" fill="none" stroke="#f97316" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 180.66 24.03 A 105 105 0 0 1 182.42 25.02" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 182.58 25.11 A 105 105 0 0 1 184.32 26.14" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 184.47 26.23 A 105 105 0 0 1 186.19 27.30" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 186.34 27.39 A 105 105 0 0 1 188.03 28.49" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 188.18 28.59 A 105 105 0 0 1 189.85 29.73" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 190.00 29.83 A 105 105 0 0 1 191.65 31.00" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 191.79 31.10 A 105 105 0 0 1 193.41 32.31" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 193.55 32.42 A 105 105 0 0 1 195.15 33.66" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 195.29 33.77 A 105 105 0 0 1 196.86 35.04" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 197.00 35.15 A 105 105 0 0 1 198.54 36.46" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 198.68 36.57 A 105 105 0 0 1 200.19 37.91" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 200.32 38.03 A 105 105 0 0 1 201.81 39.40" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 201.94 39.52 A 105 105 0 0 1 203.40 40.92" fill="none" stroke="#14b8a6" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 203.53 41.04 A 105 105 0 0 1 204.96 42.47" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 205.08 42.60 A 105 105 0 0 1 206.48 44.06" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 206.60 44.19 A 105 105 0 0 1 207.97 45.68" fill="none" stroke="#818cf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 208.09 45.81 A 105 105 0 0 1 209.43 47.32" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 209.54 47.46 A 105 105 0 0 1 210.85 49.00" fill="none" stroke="#e879f9" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 210.96 49.14 A 105 105 0 0 1 212.23 50.71" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 212.34 50.85 A 105 105 0 0 1 213.58 52.45" fill="none" stroke="#f97316" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 213.69 52.59 A 105 105 0 0 1 214.90 54.21" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 215.00 54.35 A 105 105 0 0 1 216.17 56.00" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 216.27 56.15 A 105 105 0 0 1 217.41 57.82" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 217.51 57.97 A 105 105 0 0 1 218.61 59.66" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 218.70 59.81 A 105 105 0 0 1 219.77 61.53" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 219.86 61.68 A 105 105 0 0 1 220.89 63.42" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 220.98 63.58 A 105 105 0 0 1 221.97 65.34" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 222.05 65.49 A 105 105 0 0 1 223.01 67.28" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 223.09 67.43 A 105 105 0 0 1 224.01 69.23" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 224.09 69.39 A 105 105 0 0 1 224.97 71.21" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 225.04 71.37 A 105 105 0 0 1 225.89 73.21" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 225.96 73.37 A 105 105 0 0 1 226.76 75.23" fill="none" stroke="#059669" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 226.83 75.39 A 105 105 0 0 1 227.59 77.27" fill="none" stroke="#14b8a6" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 227.66 77.43 A 105 105 0 0 1 228.38 79.32" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 228.45 79.48 A 105 105 0 0 1 229.13 81.39" fill="none" stroke="#60a5fa" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 229.19 81.55 A 105 105 0 0 1 229.83 83.47" fill="none" stroke="#818cf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 229.89 83.64 A 105 105 0 0 1 230.49 85.57" fill="none" stroke="#c084fc" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 230.54 85.74 A 105 105 0 0 1 231.11 87.68" fill="none" stroke="#e879f9" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 231.16 87.85 A 105 105 0 0 1 231.68 89.80" fill="none" stroke="#fb923c" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 231.72 89.97 A 105 105 0 0 1 232.21 91.94" fill="none" stroke="#f97316" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 232.25 92.11 A 105 105 0 0 1 232.69 94.08" fill="none" stroke="#fb7185" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 232.72 94.26 A 105 105 0 0 1 233.12 96.24" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 233.16 96.41 A 105 105 0 0 1 233.51 98.40" fill="none" stroke="#2dd4bf" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 233.54 98.58 A 105 105 0 0 1 233.86 100.57" fill="none" stroke="#4ade80" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 233.89 100.75 A 105 105 0 0 1 234.16 102.75" fill="none" stroke="#22c55e" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 234.18 102.93 A 105 105 0 0 1 234.42 104.94" fill="none" stroke="#84cc16" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 234.43 105.11 A 105 105 0 0 1 234.62 107.13" fill="none" stroke="#a3e635" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 234.64 107.30 A 105 105 0 0 1 234.79 109.32" fill="none" stroke="#fde047" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 234.80 109.49 A 105 105 0 0 1 234.90 111.52" fill="none" stroke="#facc15" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 234.91 111.69 A 105 105 0 0 1 234.98 113.71" fill="none" stroke="#eab308" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path><path d="M 234.98 113.89 A 105 105 0 0 1 235.00 115.91" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="butt" opacity="0.86" class="glass-10pct-block"></path></g>
+        <path d="M 38 116 A 92 92 0 0 1 222 116" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="1.5" stroke-dasharray="3 4"></path>
 
         <!-- Scale ticks, 60% milestone & percentage labels (0% to 150%) -->
         <g id="glassDialTicks"><line x1="42.00" y1="116.00" x2="24.00" y2="116.00" stroke="rgba(255,255,255,0.88)" stroke-width="2.2"></line><text x="56.00" y="116.00" class="glass-dial-tick-lbl ">0%</text><line x1="39.03" y1="96.66" x2="26.32" y2="93.96" stroke="rgba(255,255,255,0.88)" stroke-width="1.2"></line><line x1="49.61" y1="80.21" x2="33.16" y2="72.89" stroke="rgba(255,255,255,0.88)" stroke-width="2.2"></line><text x="62.40" y="85.90" class="glass-dial-tick-lbl ">20%</text><line x1="54.76" y1="61.34" x2="44.24" y2="53.69" stroke="rgba(255,255,255,0.88)" stroke-width="1.2"></line><line x1="71.12" y1="50.60" x2="59.07" y2="37.23" stroke="rgba(255,255,255,0.88)" stroke-width="2.2"></line><text x="80.48" y="61.01" class="glass-dial-tick-lbl ">40%</text><line x1="83.50" y1="35.46" x2="77.00" y2="24.20" stroke="rgba(255,255,255,0.88)" stroke-width="1.2"></line><line x1="102.81" y1="32.31" x2="97.24" y2="15.19" stroke="#fde047" stroke-width="3.2"></line><text x="107.13" y="45.62" class="glass-dial-tick-lbl is-60">60%</text><line x1="120.28" y1="23.51" x2="118.92" y2="10.58" stroke="rgba(255,255,255,0.88)" stroke-width="1.2"></line><line x1="139.20" y1="28.48" x2="141.08" y2="10.58" stroke="rgba(255,255,255,0.88)" stroke-width="2.2"></line><text x="137.74" y="42.41" class="glass-dial-tick-lbl ">80%</text><line x1="158.74" y1="27.55" x2="162.76" y2="15.19" stroke="rgba(255,255,255,0.88)" stroke-width="1.2"></line><line x1="174.00" y1="39.79" x2="183.00" y2="24.20" stroke="rgba(125,211,252,0.95)" stroke-width="2.2"></line><text x="167.00" y="51.91" class="glass-dial-tick-lbl is-100">100%</text><line x1="192.23" y1="46.89" x2="200.93" y2="37.23" stroke="rgba(125,211,252,0.95)" stroke-width="1.2"></line><line x1="201.19" y1="64.27" x2="215.76" y2="53.69" stroke="rgba(125,211,252,0.95)" stroke-width="2.2"></line><text x="189.87" y="72.50" class="glass-dial-tick-lbl is-ext">120%</text><line x1="214.96" y1="78.17" x2="226.84" y2="72.89" stroke="rgba(125,211,252,0.95)" stroke-width="1.2"></line><line x1="216.08" y1="97.70" x2="233.68" y2="93.96" stroke="rgba(125,211,252,0.95)" stroke-width="2.2"></line><text x="202.38" y="100.61" class="glass-dial-tick-lbl is-ext">140%</text><line x1="218.00" y1="116.00" x2="236.00" y2="116.00" stroke="rgba(125,211,252,0.95)" stroke-width="2.2"></line><text x="204.00" y="116.00" class="glass-dial-tick-lbl is-ext">150%</text></g>
@@ -955,6 +1056,30 @@
           <span class="glass-digital-sl-big" id="glassDigitalSlBig">0.0%</span>
         </div>
       </div>
+<div class="glass-flap-dock" id="glassSignalFlapBoard" data-revealed="0">
+  <div class="glass-flap-top">
+    <span class="glass-flap-heading" id="glassSignalFlapStatus">Signal Telemetry</span>
+    <button type="button" class="glass-flap-reveal-btn" id="glassSignalRevealBtn" aria-pressed="false">REVEAL</button>
+  </div>
+  <div class="glass-flap-grid">
+    <div class="glass-flap-cell">
+      <span class="glass-flap-lbl">Spot</span>
+      <span class="glass-flap-val" data-flap-field="spot"></span>
+    </div>
+    <div class="glass-flap-cell">
+      <span class="glass-flap-lbl">Entry</span>
+      <span class="glass-flap-val" data-flap-field="entry"></span>
+    </div>
+    <div class="glass-flap-cell">
+      <span class="glass-flap-lbl">SL</span>
+      <span class="glass-flap-val" data-flap-field="sl"></span>
+    </div>
+    <div class="glass-flap-cell">
+      <span class="glass-flap-lbl">Target</span>
+      <span class="glass-flap-val" data-flap-field="target"></span>
+    </div>
+  </div>
+</div>
 
       <div class="glass-odo-strip">
         <span>TGT <span class="glass-odo-val" id="glassOdoTgt">0.0%</span></span>
@@ -2221,7 +2346,7 @@
           <option value="10">10x (3m)</option>
           <option value="60" selected>60x (30s)</option>
           <option value="120">120x (15s)</option>
-        </select>
+        </select> <span id="dialBlockStepWrap" style="display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px 6px;border-radius:8px;background:rgba(2,6,23,0.78);border:1px solid rgba(186,230,253,0.28);"><span style="color:#bae6fd;font-size:11px;font-weight:700;">Block %</span><button type="button" class="glass-telemetry-btn" id="dialBlockDecBtn" aria-label="Decrease block percent" style="padding:2px 8px;">-</button><input type="number" id="dialBlockStepInput" min="1" max="150" step="1" value="1" aria-label="Dial block percent value" style="width:48px;padding:2px 4px;border-radius:6px;border:1px solid rgba(186,230,253,0.35);background:rgba(15,23,42,0.95);color:#f8fafc;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:800;text-align:center;" /><button type="button" class="glass-telemetry-btn" id="dialBlockIncBtn" aria-label="Increase block percent" style="padding:2px 8px;">+</button></span>
         <span id="glassQuickSimStatus" style="color:#7dd3fc;font-weight:700;font-family:monospace;">00:00 / 30:00</span>
       </div>
 
@@ -2948,6 +3073,263 @@
 
 
 
+
+
+<script id="glassDialEmbossMotionScript">
+(function() {
+  function parseDeg(el) {
+    if (!el) return -90;
+    var s = el.style.transform || el.getAttribute("transform") || "";
+    var m = s.match(/rotate\(([+-]?\d+(?:\.\d+)?)deg\)/i);
+    return m ? parseFloat(m[1]) : -90;
+  }
+
+  function findNeedleForGroup(group) {
+    var root = group.closest(".glass-telemetry-card, .glass-dial-shell, section, div");
+    if (root) {
+      var scoped = root.querySelector("#glassCardNeedle");
+      if (scoped) return scoped;
+    }
+    return document.getElementById("glassCardNeedle");
+  }
+
+  function updateDialArcEmboss() {
+    var groups = document.querySelectorAll("#glassDialColorBlocks");
+    if (!groups.length) return;
+
+    groups.forEach(function(group) {
+      var needle = findNeedleForGroup(group);
+      var blocks = group.querySelectorAll(".glass-10pct-block");
+      if (!needle || !blocks.length) return;
+
+      var deg = Math.max(-90, Math.min(90, parseDeg(needle)));
+      var pct = ((deg + 90) / 180) * 150;
+      var segSpanDeg = 180 / blocks.length;
+      var activeIdx = Math.max(0, Math.min(blocks.length - 1, Math.floor((pct / 150) * blocks.length)));
+      var reachDeg = Math.max(8, segSpanDeg * 2.1);
+
+      blocks.forEach(function(seg, idx) {
+        var segCenterDeg = -90 + ((idx + 0.5) / blocks.length) * 180;
+        var dist = Math.abs(deg - segCenterDeg);
+        var proximity = Math.max(0, 1 - dist / reachDeg);
+        var lift = (proximity * 3.2).toFixed(2);
+        var rad = (segCenterDeg - 90) * Math.PI / 180;
+        var dx = (Math.cos(rad) * lift).toFixed(2);
+        var dy = (Math.sin(rad) * lift).toFixed(2);
+
+        seg.style.transform = "translate(" + dx + "px, " + dy + "px)";
+        seg.style.opacity = (0.78 + proximity * 0.22 + (idx <= activeIdx ? 0.08 : 0)).toFixed(2);
+        if (proximity > 0.35 || idx === activeIdx) {
+          seg.classList.add("is-near");
+        } else {
+          seg.classList.remove("is-near");
+        }
+      });
+    });
+  }
+
+  setInterval(updateDialArcEmboss, 50);
+  updateDialArcEmboss();
+})();
+</script>
+
+
+
+<script id="dialBlockStepCounterScript">
+(function() {
+  var CX = 130.0, CY = 116.0, R = 105.0, MAX_PCT = 150.0;
+  var PALETTE = [
+    "#38bdf8", "#2dd4bf", "#4ade80", "#22c55e", "#84cc16", "#a3e635",
+    "#fde047", "#facc15", "#eab308", "#10b981", "#059669", "#14b8a6",
+    "#38bdf8", "#60a5fa", "#818cf8", "#c084fc", "#e879f9", "#fb923c",
+    "#f97316", "#fb7185"
+  ];
+
+  function buildSegmentsFrag(stepPct) {
+    var cleanStep = Math.max(1, Math.min(150, Math.round(Number(stepPct) || 1)));
+    var nSegs = Math.max(1, Math.round(MAX_PCT / cleanStep));
+    var ns = "http://www.w3.org/2000/svg";
+    var frag = document.createDocumentFragment();
+
+    for (var i = 0; i < nSegs; i++) {
+      var f0 = (i + 0.04) / nSegs;
+      var f1 = (i + 0.96) / nSegs;
+      var a0 = Math.PI * (1.0 - f0);
+      var a1 = Math.PI * (1.0 - f1);
+      var x0 = (CX + R * Math.cos(a0)).toFixed(2);
+      var y0 = (CY - R * Math.sin(a0)).toFixed(2);
+      var x1 = (CX + R * Math.cos(a1)).toFixed(2);
+      var y1 = (CY - R * Math.sin(a1)).toFixed(2);
+
+      var path = document.createElementNS(ns, "path");
+      path.setAttribute("d", "M " + x0 + " " + y0 + " A 105 105 0 0 1 " + x1 + " " + y1);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", PALETTE[i % PALETTE.length]);
+      path.setAttribute("stroke-width", "18");
+      path.setAttribute("stroke-linecap", "butt");
+      path.setAttribute("opacity", "0.86");
+      path.setAttribute("class", "glass-10pct-block");
+      frag.appendChild(path);
+    }
+    return frag;
+  }
+
+  function rebuildAllDialBlocks(stepPct) {
+    var groups = document.querySelectorAll("#glassDialColorBlocks");
+    groups.forEach(function(group) {
+      group.innerHTML = "";
+      group.appendChild(buildSegmentsFrag(stepPct));
+    });
+  }
+
+  function initCounter() {
+    var input = document.getElementById("dialBlockStepInput");
+    var decBtn = document.getElementById("dialBlockDecBtn");
+    var incBtn = document.getElementById("dialBlockIncBtn");
+    if (!input) return;
+
+    var initialStep = Math.max(1, Math.min(150, parseInt(input.value, 10) || 1));
+    input.value = String(initialStep);
+    rebuildAllDialBlocks(initialStep);
+
+    function applyStep(val) {
+      var clamped = Math.max(1, Math.min(150, Math.round(Number(val) || 1)));
+      input.value = String(clamped);
+      rebuildAllDialBlocks(clamped);
+    }
+
+    if (decBtn) {
+      decBtn.addEventListener("click", function() {
+        applyStep((parseInt(input.value, 10) || 1) - 1);
+      });
+    }
+    if (incBtn) {
+      incBtn.addEventListener("click", function() {
+        applyStep((parseInt(input.value, 10) || 1) + 1);
+      });
+    }
+    input.addEventListener("change", function() {
+      applyStep(input.value);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initCounter);
+  } else {
+    initCounter();
+  }
+})();
+</script>
+
+
+<script id="glassSignalFlapBoardScript">
+(function() {
+  var board = document.getElementById("glassSignalFlapBoard");
+  var btn = document.getElementById("glassSignalRevealBtn");
+  var statusEl = document.getElementById("glassSignalFlapStatus");
+  if (!board || !btn) return;
+
+  var revealed = false;
+  var latestSignal = { spot: "--", entry: "--", sl: "--", target: "--", tag: "LIVE SIGNAL" };
+  var lastRenderedText = {};
+
+  function renderFlipValue(container, nextText) {
+    if (!container) return;
+    var text = String(nextText == null ? "--" : nextText);
+    var prevText = lastRenderedText[container.getAttribute("data-flap-field")] || "";
+    var chars = text.split("");
+    var prevChars = prevText.split("");
+
+    while (container.children.length > chars.length) {
+      container.removeChild(container.lastChild);
+    }
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i];
+      var span = container.children[i];
+      if (!span) {
+        span = document.createElement("span");
+        span.className = "glass-flap-char";
+        span.textContent = ch;
+        container.appendChild(span);
+      } else if (span.textContent !== ch || prevChars[i] !== ch) {
+        span.textContent = ch;
+        span.classList.remove("is-flipping");
+        void span.offsetWidth;
+        span.classList.add("is-flipping");
+      }
+    }
+    lastRenderedText[container.getAttribute("data-flap-field")] = text;
+  }
+
+  function maskVal(val) {
+    if (!val || val === "--") return "-----";
+    return "?????";
+  }
+
+  function refreshBoard() {
+    var fields = ["spot", "entry", "sl", "target"];
+    for (var i = 0; i < fields.length; i++) {
+      var key = fields[i];
+      var el = board.querySelector('[data-flap-field="' + key + '"]');
+      var display = revealed ? latestSignal[key] : maskVal(latestSignal[key]);
+      renderFlipValue(el, display);
+    }
+    if (statusEl) {
+      statusEl.textContent = latestSignal.tag ? ("Signal Telemetry ? " + latestSignal.tag) : "Signal Telemetry";
+    }
+  }
+
+  function extractSignalSnapshot() {
+    var srcText = document.body ? document.body.innerText : "";
+    if (!srcText) return;
+    var spotMatch = srcText.match(/\bSpot\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+    var entryMatch = srcText.match(/\bEntry\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+    var slMatch = srcText.match(/\b(?:SL|Stop\s*Loss)\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+    var tgtMatch = srcText.match(/\b(?:Target|Tgt|TP)\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+
+    var next = {
+      spot: spotMatch ? spotMatch[1] : latestSignal.spot,
+      entry: entryMatch ? entryMatch[1] : latestSignal.entry,
+      sl: slMatch ? slMatch[1] : latestSignal.sl,
+      target: tgtMatch ? tgtMatch[1] : latestSignal.target,
+      tag: latestSignal.tag
+    };
+
+    if (
+      next.spot !== latestSignal.spot ||
+      next.entry !== latestSignal.entry ||
+      next.sl !== latestSignal.sl ||
+      next.target !== latestSignal.target
+    ) {
+      latestSignal = next;
+      refreshBoard();
+    }
+  }
+
+  btn.addEventListener("click", function() {
+    revealed = !revealed;
+    board.setAttribute("data-revealed", revealed ? "1" : "0");
+    btn.setAttribute("aria-pressed", revealed ? "true" : "false");
+    btn.textContent = revealed ? "HIDE" : "REVEAL";
+    refreshBoard();
+  });
+
+  refreshBoard();
+  extractSignalSnapshot();
+
+  if (window.MutationObserver && document.body) {
+    var obsTimer = null;
+    var observer = new MutationObserver(function() {
+      if (obsTimer) return;
+      obsTimer = setTimeout(function() {
+        obsTimer = null;
+        extractSignalSnapshot();
+      }, 250);
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+})();
+</script>
 {% endblock %}
 
 {% block scripts %}
