@@ -1,74 +1,26 @@
 [
   {
-    "id": "1795878196551_1",
-    "time": "2026-11-27 10:30 IST",
-    "index": "NIFTY50",
+    "id": "1795953433533_1",
+    "time": "2026-11-26 13:45 IST",
+    "index": "SENSEX",
     "type": "MILESTONE_50PCT",
     "severity": "good",
-    "message": "PUT reached 50% R target level (25765.2)"
+    "message": "CALL reached 50% R target level (84153.74)"
   },
   {
-    "id": "1795878196567_2",
-    "time": "2026-11-27 10:30 IST",
-    "index": "NIFTY50",
-    "type": "MILESTONE_60PCT",
-    "severity": "good",
-    "message": "PUT reached 60% R target level (25758.04)"
+    "id": "1795953433560_2",
+    "time": "2026-11-26 13:45 IST",
+    "index": "SENSEX",
+    "type": "EXIT_SL",
+    "severity": "bad",
+    "message": "CALL Stop-Loss hit @ 84451.95"
   },
   {
-    "id": "1795878196600_3",
-    "time": "2026-11-27 10:30 IST",
-    "index": "NIFTY50",
-    "type": "EXIT_TARGET",
-    "severity": "good",
-    "message": "PUT 0.60R Target hit @ 25758.04"
-  },
-  {
-    "id": "1795878196639_4",
-    "time": "2026-11-27 10:45 IST",
-    "index": "NIFTY50",
-    "type": "MILESTONE_70PCT",
-    "severity": "good",
-    "message": "PUT (post-0.60R exit) reached 70% R level (25750.88)"
-  },
-  {
-    "id": "1795878196660_5",
-    "time": "2026-11-27 10:45 IST",
-    "index": "NIFTY50",
-    "type": "MILESTONE_80PCT",
-    "severity": "good",
-    "message": "PUT (post-0.60R exit) reached 80% R level (25743.72)"
-  },
-  {
-    "id": "1795878196682_6",
-    "time": "2026-11-27 10:45 IST",
-    "index": "NIFTY50",
-    "type": "MILESTONE_90PCT",
-    "severity": "good",
-    "message": "PUT (post-0.60R exit) reached 90% R level (25736.56)"
-  },
-  {
-    "id": "1795878196702_7",
-    "time": "2026-11-27 11:00 IST",
-    "index": "NIFTY50",
-    "type": "MILESTONE_100PCT",
-    "severity": "good",
-    "message": "PUT (post-0.60R exit) reached 100% R level (25729.4)"
-  },
-  {
-    "id": "1795880989129_8",
-    "time": "2026-11-27 10:15 IST",
-    "index": "NIFTY50",
-    "type": "CONFIRMED_PUT",
-    "severity": "good",
-    "message": "NIFTY50 confirmed CONFIRMED_PUT @ 25801.0"
-  },
-  {
-    "id": "1795880989149_9",
-    "time": "2026-11-27 10:15 IST",
-    "index": "NIFTY50",
-    "type": "TRADE_MONITOR_STARTED",
-    "severity": "good",
-    "message": "Monitoring PUT entry=25801.0 SL=25872.6 Target=25758.04"
+    "id": "1795953433833_3",
+    "time": "2026-11-26 13:00 IST",
+    "index": "BANKNIFTY",
+    "type": "EXIT_SL",
+    "severity": "bad",
+    "message": "CALL Stop-Loss hit @ 63741.45"
   }
 ]
