@@ -234,3 +234,166 @@ def build_pnl_summary() -> dict[str, Any]:
         "offering_total": round(offering_settled + offering_provisional, 2),
         "series": list(by_date.values()),
     }
+
+
+import csv
+import hashlib
+import io
+import re
+
+
+def _make_dedup_key(row: dict[str, Any]) -> str:
+    parts = [
+        str(row.get("trade_date") or "").strip(),
+        str(row.get("index_monitored") or "").strip().upper(),
+        str(row.get("instrument_detail") or "").strip().upper(),
+        f"{float(row.get('lots_purchased') or 0):.4f}",
+        f"{float(row.get('mtm_pnl') or 0):.2f}",
+        f"{float(row.get('net_pnl')):.2f}" if row.get("net_pnl") is not None else "PENDING",
+        str(row.get("notes") or "").strip().upper(),
+    ]
+    raw = "|".join(parts)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def _extract_date_from_text(text: str, fallback: str | None = None) -> str:
+    # Look for Download Timestamp like 30/11/2026 20:28:41 IST or YYYY-MM-DD
+    m_dmy = re.search(r"\b(\d{2})/(\d{2})/(\d{4})\b", text)
+    if m_dmy:
+        dd, mm, yyyy = m_dmy.group(1), m_dmy.group(2), m_dmy.group(3)
+        return f"{yyyy}-{mm}-{dd}"
+    m_ymd = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", text)
+    if m_ymd:
+        return m_ymd.group(1)
+    return fallback or datetime.now(IST).strftime("%Y-%m-%d")
+
+
+def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) -> dict[str, Any]:
+    lines = (csv_text or "").splitlines()
+    if not lines:
+        return {"ok": False, "error": "Uploaded CSV is empty.", "imported": 0, "skipped_duplicates": 0}
+
+    summary_kv: dict[str, str] = {}
+    header_idx: int | None = None
+
+    for idx, line in enumerate(lines):
+        row_cells = next(csv.reader([line])) if line.strip() else []
+        if len(row_cells) >= 2 and row_cells[0].strip() and not row_cells[0].strip().startswith("Symbol name"):
+            summary_kv[row_cells[0].strip().lower()] = row_cells[1].strip()
+        if any(c.strip().lower() == "symbol name" for c in row_cells) and any(
+            c.strip().lower() == "gross p&l" for c in row_cells
+        ):
+            header_idx = idx
+            break
+
+    if header_idx is None:
+        return {
+            "ok": False,
+            "error": "Could not find FYERS trade table header (Symbol name, Gross P&L).",
+            "imported": 0,
+            "skipped_duplicates": 0,
+        }
+
+    meta_blob = "\n".join(lines[:header_idx])
+    default_date = _extract_date_from_text(meta_blob, trade_date_fallback)
+
+    report_net_pnl: float | None = None
+    report_gross_pnl: float | None = None
+    for k in ("net p&l", "net pnl"):
+        if k in summary_kv and summary_kv[k] not in ("", "-"):
+            try:
+                report_net_pnl = float(summary_kv[k].replace(",", ""))
+            except ValueError:
+                pass
+    for k in ("gross p&l", "gross pnl"):
+        if k in summary_kv and summary_kv[k] not in ("", "-"):
+            try:
+                report_gross_pnl = float(summary_kv[k].replace(",", ""))
+            except ValueError:
+                pass
+
+    table_io = io.StringIO("\n".join(lines[header_idx:]))
+    reader = csv.DictReader(table_io)
+    parsed_rows: list[dict[str, Any]] = []
+
+    for r in reader:
+        sym = (r.get("Symbol name") or r.get("Symbol code") or "").strip()
+        if not sym or sym.lower().startswith("total"):
+            continue
+        gross_raw = (r.get("Gross P&L") or "0").replace(",", "").strip()
+        try:
+            gross_val = float(gross_raw)
+        except ValueError:
+            continue
+
+        segment = (r.get("Segment") or "STOCK").strip().upper()
+        sym_code = (r.get("Symbol code") or "").strip()
+        buy_qty = (r.get("Buy qty") or "").strip()
+        sell_qty = (r.get("Sell qty") or "").strip()
+        buy_px = (r.get("Buy price") or "").strip()
+        sell_px = (r.get("Sell price") or "").strip()
+
+        index_monitored = "STOCK"
+        for idx_name in ("NIFTY50", "BANKNIFTY", "SENSEX", "FINNIFTY", "MIDCPNIFTY"):
+            if idx_name in sym.upper():
+                index_monitored = idx_name
+                break
+
+        detail = f"{sym} ({sym_code})" if sym_code and sym_code not in sym else sym
+        note_parts = [f"Seg:{segment}"]
+        if buy_qty or sell_qty:
+            note_parts.append(f"Qty:{buy_qty}/{sell_qty}")
+        if buy_px or sell_px:
+            note_parts.append(f"Px:{buy_px}->{sell_px}")
+
+        parsed_rows.append({
+            "trade_date": default_date,
+            "index_monitored": index_monitored,
+            "instrument_detail": detail,
+            "lots_purchased": float(buy_qty or sell_qty or 1),
+            "exit_pct": None,
+            "target_100_hit": False,
+            "mtm_pnl": gross_val,
+            "net_pnl": None,
+            "notes": " | ".join(note_parts),
+        })
+
+    # If a single trade row matches the report-level Gross P&L and Net P&L is present, attach Net P&L directly
+    if len(parsed_rows) == 1 and report_net_pnl is not None:
+        if report_gross_pnl is None or abs(parsed_rows[0]["mtm_pnl"] - report_gross_pnl) < 0.05:
+            parsed_rows[0]["net_pnl"] = report_net_pnl
+
+    existing_rows = _load_local_rows()
+    existing_keys = {
+        str(r.get("dedup_key") or _make_dedup_key(r))
+        for r in existing_rows
+    }
+
+    imported_count = 0
+    skipped_count = 0
+
+    for item in parsed_rows:
+        dkey = _make_dedup_key(item)
+        if dkey in existing_keys:
+            skipped_count += 1
+            continue
+        saved = add_or_update_trade(item)
+        saved["dedup_key"] = dkey
+        # Persist dedup_key on the saved local row
+        rows_now = _load_local_rows()
+        for idx, er in enumerate(rows_now):
+            if int(er.get("id", -1)) == int(saved.get("id", -2)):
+                rows_now[idx]["dedup_key"] = dkey
+                break
+        _save_local_rows(rows_now)
+        existing_keys.add(dkey)
+        imported_count += 1
+
+    return {
+        "ok": True,
+        "parsed_total": len(parsed_rows),
+        "imported": imported_count,
+        "skipped_duplicates": skipped_count,
+        "rows": list_trades(),
+        "summary": build_pnl_summary(),
+    }

@@ -90,6 +90,16 @@
       </div>
     </form>
   </div>
+  <div class="card">
+    <h2>Bulk / Periodic Import (FYERS Realised P&amp;L CSV ? Auto-Deduplicated)</h2>
+    <div class="sub" style="margin-bottom:12px;">Upload downloaded FYERS Realised P&amp;L CSV reports anytime. Previously imported or duplicate rows are automatically skipped without affecting charts or existing entries.</div>
+    <div class="actions" style="margin-top:0;">
+      <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+      <button type="button" class="btn btn-primary" id="uploadCsvBtn">Import CSV &amp; Sync</button>
+      <span class="sub" id="uploadStatusMsg"></span>
+    </div>
+  </div>
+
   <div class="grid-2">
     <div class="card"><h2>Cumulative MTM vs. Settled Net P/L</h2><canvas id="pnlCurveChart" height="190"></canvas></div>
     <div class="card"><h2>Daily Charges &amp; Lord Balaji 20% Offering</h2><canvas id="offeringChart" height="190"></canvas></div>

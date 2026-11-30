@@ -873,6 +873,20 @@ def api_real_pnl_delete(row_id: int):
     }), (200 if ok else 404)
 
 
+@app.route("/api/real-pnl/upload", methods=["POST"])
+def api_real_pnl_upload():
+    from real_trade_pnl import import_fyers_pnl_csv
+    file = request.files.get("file")
+    if not file:
+        return jsonify({"ok": False, "error": "No CSV file uploaded."}), 400
+    raw_bytes = file.read()
+    csv_text = raw_bytes.decode("utf-8-sig", errors="replace")
+    fallback_date = request.form.get("trade_date") or datetime.now(IST).strftime("%Y-%m-%d")
+    result = import_fyers_pnl_csv(csv_text, trade_date_fallback=fallback_date)
+    status_code = 200 if result.get("ok") else 400
+    return jsonify(result), status_code
+
+
 @app.route("/telemetry", methods=["GET"])
 def telemetry_gauge_page():
     return render_template("telemetry_gauge.html")
