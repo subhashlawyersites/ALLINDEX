@@ -1,399 +1,454 @@
-from __future__ import annotations
-
+import csv
+import hashlib
+import io
 import json
 import os
-from datetime import datetime
+import re
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any
-from zoneinfo import ZoneInfo
+from urllib import error, request
 
-IST = ZoneInfo("Asia/Kolkata")
-LOCAL_STORE_PATH = Path(__file__).resolve().parent.parent / "data" / "real_trade_daily_pnl.json"
+IST = timezone(timedelta(hours=5, minutes=30))
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DATA_FILE = DATA_DIR / "real_trade_daily_pnl.json"
 
 
-def compute_pnl_metrics(mtm_pnl: float, net_pnl: float | None) -> dict[str, Any]:
-    mtm = round(float(mtm_pnl or 0.0), 2)
-    net = round(float(net_pnl), 2) if net_pnl is not None else None
-    charges = round(mtm - net, 2) if net is not None else None
-    basis_profit = net if net is not None else mtm
-    offering_20 = round(max(0.0, basis_profit) * 0.20, 2)
+def _now_ist_iso() -> str:
+    return datetime.now(IST).isoformat(timespec="seconds")
+
+
+def today_ist_str() -> str:
+    return datetime.now(IST).strftime("%Y-%m-%d")
+
+
+def _supabase_config() -> tuple[str, str]:
+    url = (
+        os.environ.get("SUPABASE_URL")
+        or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
+        or ""
+    ).strip().rstrip("/")
+    key = (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or os.environ.get("SUPABASE_KEY")
+        or os.environ.get("SUPABASE_ANON_KEY")
+        or os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+        or ""
+    ).strip()
+    return url, key
+
+
+def _sb_headers(key: str, prefer: str = "return=representation") -> dict:
     return {
-        "mtm_pnl": mtm,
-        "net_pnl": net,
-        "charges": charges,
-        "charges_pending": net is None,
-        "balaji_offering_20": offering_20,
-        "offering_is_provisional": net is None and mtm > 0,
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Prefer": prefer,
     }
 
 
-def _load_local_rows() -> list[dict[str, Any]]:
-    if not LOCAL_STORE_PATH.exists():
-        return []
+def _sb_request(method: str, path: str, payload=None, prefer: str = "return=representation"):
+    url, key = _supabase_config()
+    if not url or not key:
+        return None, "Supabase URL or API key not set in environment"
+    full_url = f"{url}/rest/v1/{path.lstrip('/')}"
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = request.Request(full_url, data=body, method=method.upper(), headers=_sb_headers(key, prefer=prefer))
     try:
-        data = json.loads(LOCAL_STORE_PATH.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
-
-
-def _save_local_rows(rows: list[dict[str, Any]]) -> None:
-    LOCAL_STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    LOCAL_STORE_PATH.write_text(json.dumps(rows, indent=2), encoding="utf-8")
-
-
-def _sync_supabase(row: dict[str, Any]) -> None:
-    db_url = (os.getenv("DATABASE_URL") or "").strip()
-    if not db_url:
-        return
-    try:
-        import psycopg  # type: ignore
-        with psycopg.connect(db_url, connect_timeout=5) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    INSERT INTO public.real_trade_daily_pnl (
-                        trade_date, index_monitored, instrument_detail, lots_purchased,
-                        exit_pct, target_100_hit, mtm_pnl, net_pnl, notes, updated_at
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
-                    """,
-                    (
-                        row["trade_date"],
-                        row["index_monitored"],
-                        row["instrument_detail"],
-                        row["lots_purchased"],
-                        row["exit_pct"],
-                        row["target_100_hit"],
-                        row["mtm_pnl"],
-                        row["net_pnl"],
-                        row.get("notes", ""),
-                    ),
-                )
-            conn.commit()
+        with request.urlopen(req, timeout=12) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return (json.loads(raw) if raw.strip() else []), None
+    except error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+        return None, f"HTTP {exc.code}: {err_body[:300]}"
     except Exception as exc:
-        print(f"[RealTradePnL DB sync note] {exc}")
+        return None, str(exc)
 
 
-def list_trades() -> list[dict[str, Any]]:
-    rows = _load_local_rows()
-    rows.sort(key=lambda r: (str(r.get("trade_date", "")), int(r.get("id", 0))), reverse=True)
-    return rows
+def _compute_offering(net_pnl, mtm_pnl) -> tuple[float, bool]:
+    mtm_val = float(mtm_pnl or 0.0)
+    if net_pnl is not None:
+        net_val = float(net_pnl)
+        return (round(net_val * 0.20, 2) if net_val > 0 else 0.0), False
+    return (round(mtm_val * 0.20, 2) if mtm_val > 0 else 0.0), True
 
 
-def get_trade(row_id: int) -> dict[str, Any] | None:
-    for r in _load_local_rows():
+def _normalize_row(raw: dict, fallback_id: int = 1) -> dict:
+    mtm_pnl = round(float(raw.get("mtm_pnl") or 0.0), 2)
+    net_raw = raw.get("net_pnl")
+    net_pnl = round(float(net_raw), 2) if net_raw not in (None, "", "None") else None
+    charges = round(mtm_pnl - net_pnl, 2) if net_pnl is not None else None
+    offering, is_prov = _compute_offering(net_pnl, mtm_pnl)
+    exit_raw = raw.get("exit_pct")
+    exit_pct = round(float(exit_raw), 2) if exit_raw not in (None, "", "None") else None
+    lots_raw = raw.get("lots_purchased")
+    lots_val = float(lots_raw) if lots_raw not in (None, "", "None") else 1.0
+    if lots_val.is_integer():
+        lots_val = int(lots_val)
+    return {
+        "id": int(raw.get("id") or fallback_id),
+        "trade_date": str(raw.get("trade_date") or today_ist_str())[:10],
+        "index_monitored": str(raw.get("index_monitored") or "NIFTY50").upper(),
+        "instrument_detail": str(raw.get("instrument_detail") or "").strip(),
+        "lots_purchased": lots_val,
+        "exit_pct": exit_pct,
+        "target_100_hit": bool(raw.get("target_100_hit")),
+        "mtm_pnl": mtm_pnl,
+        "net_pnl": net_pnl,
+        "charges": charges,
+        "balaji_offering_20": offering,
+        "offering_is_provisional": is_prov,
+        "dedup_key": raw.get("dedup_key"),
+        "notes": str(raw.get("notes") or "").strip(),
+        "updated_at": str(raw.get("updated_at") or _now_ist_iso()),
+    }
+
+
+def _read_local_store() -> dict:
+    if not DATA_FILE.exists():
+        return {"trades": [], "deleted_ids": []}
+    try:
+        data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return {"trades": data, "deleted_ids": []}
+        if isinstance(data, dict):
+            return {
+                "trades": list(data.get("trades") or []),
+                "deleted_ids": list(data.get("deleted_ids") or []),
+            }
+    except Exception:
+        pass
+    return {"trades": [], "deleted_ids": []}
+
+
+def _write_local_store(store: dict) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = DATA_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(store, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(DATA_FILE)
+
+
+def _fetch_supabase_rows() -> tuple[list[dict], str | None]:
+    data, err = _sb_request("GET", "real_trade_daily_pnl?select=*&order=id.desc")
+    if err or not isinstance(data, list):
+        return [], err
+    rows = [_normalize_row(r, fallback_id=idx + 1) for idx, r in enumerate(data)]
+    return rows, None
+
+
+def _upsert_supabase_row(row: dict) -> tuple[bool, str | None]:
+    payload = {
+        "id": row["id"],
+        "trade_date": row["trade_date"],
+        "index_monitored": row["index_monitored"],
+        "instrument_detail": row["instrument_detail"],
+        "lots_purchased": row["lots_purchased"],
+        "exit_pct": row["exit_pct"],
+        "target_100_hit": row["target_100_hit"],
+        "mtm_pnl": row["mtm_pnl"],
+        "net_pnl": row["net_pnl"],
+        "charges": row["charges"],
+        "balaji_offering_20": row["balaji_offering_20"],
+        "notes": row["notes"],
+        "updated_at": row["updated_at"],
+    }
+    if row.get("dedup_key"):
+        payload["dedup_key"] = row["dedup_key"]
+
+    _, err = _sb_request("POST", "real_trade_daily_pnl?on_conflict=id", payload=payload, prefer="resolution=merge-duplicates,return=representation")
+    if not err:
+        return True, None
+
+    minimal = {k: v for k, v in payload.items() if k not in ("charges", "balaji_offering_20", "dedup_key")}
+    _, err2 = _sb_request("POST", "real_trade_daily_pnl?on_conflict=id", payload=minimal, prefer="resolution=merge-duplicates,return=representation")
+    if not err2:
+        return True, None
+    return False, f"{err} | {err2}"
+
+
+def _delete_supabase_row(trade_id: int) -> tuple[bool, str | None]:
+    _, err = _sb_request("DELETE", f"real_trade_daily_pnl?id=eq.{int(trade_id)}", prefer="return=minimal")
+    return (err is None), err
+
+
+def list_trades(force_supabase: bool = False) -> list[dict]:
+    store = _read_local_store()
+    local_rows = [_normalize_row(r, fallback_id=i + 1) for i, r in enumerate(store["trades"])]
+    deleted_set = {int(x) for x in store.get("deleted_ids") or [] if str(x).isdigit()}
+
+    if force_supabase or not local_rows:
+        sb_rows, _ = _fetch_supabase_rows()
+        if sb_rows:
+            filtered = [r for r in sb_rows if int(r["id"]) not in deleted_set]
+            filtered.sort(key=lambda r: (r["trade_date"], r["id"]), reverse=True)
+            store["trades"] = filtered
+            _write_local_store(store)
+            return filtered
+
+    local_rows = [r for r in local_rows if int(r["id"]) not in deleted_set]
+    local_rows.sort(key=lambda r: (r["trade_date"], r["id"]), reverse=True)
+    return local_rows
+
+
+def add_or_update_trade(payload: dict) -> dict:
+    store = _read_local_store()
+    trades = [_normalize_row(r, fallback_id=i + 1) for i, r in enumerate(store["trades"])]
+    deleted_set = {int(x) for x in store.get("deleted_ids") or [] if str(x).isdigit()}
+
+    if not trades:
+        sb_rows, _ = _fetch_supabase_rows()
+        trades = [r for r in sb_rows if int(r["id"]) not in deleted_set]
+
+    raw_id = payload.get("id")
+    trade_id = int(raw_id) if raw_id not in (None, "", "null") and str(raw_id).isdigit() else None
+    if trade_id is None:
+        max_id = max([int(r["id"]) for r in trades], default=0)
+        trade_id = max_id + 1
+
+    existing = next((r for r in trades if int(r["id"]) == trade_id), None)
+    merged_src = dict(existing or {})
+    merged_src.update({k: v for k, v in payload.items() if v is not None})
+    merged_src["id"] = trade_id
+    merged_src["updated_at"] = _now_ist_iso()
+
+    row = _normalize_row(merged_src, fallback_id=trade_id)
+    deleted_set.discard(trade_id)
+
+    trades = [r for r in trades if int(r["id"]) != trade_id]
+    trades.append(row)
+    trades.sort(key=lambda r: (r["trade_date"], r["id"]), reverse=True)
+
+    store["trades"] = trades
+    store["deleted_ids"] = sorted(deleted_set)
+    _write_local_store(store)
+
+    synced, sb_err = _upsert_supabase_row(row)
+    return {"row": row, "synced_supabase": synced, "supabase_error": sb_err}
+
+
+def delete_trade(trade_id: int) -> bool:
+    tid = int(trade_id)
+    store = _read_local_store()
+    before = len(store["trades"])
+    store["trades"] = [r for r in store["trades"] if int(r.get("id") or 0) != tid]
+    deleted_set = {int(x) for x in store.get("deleted_ids") or [] if str(x).isdigit()}
+    deleted_set.add(tid)
+    store["deleted_ids"] = sorted(deleted_set)
+    _write_local_store(store)
+    _delete_supabase_row(tid)
+    return len(store["trades"]) < before or tid in deleted_set
+
+
+def _parse_date_token(tok: str) -> str | None:
+    tok = (tok or "").strip()
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d-%b-%Y", "%d %b %Y"):
         try:
-            if int(r.get("id", -1)) == int(row_id):
-                return r
-        except (TypeError, ValueError):
+            return datetime.strptime(tok, fmt).strftime("%Y-%m-%d")
+        except ValueError:
             continue
     return None
 
 
-def delete_trade(row_id: int) -> bool:
-    rows = _load_local_rows()
-    kept = []
-    removed = False
-    for r in rows:
-        try:
-            if int(r.get("id", -1)) == int(row_id):
-                removed = True
-                continue
-        except (TypeError, ValueError):
-            pass
-        kept.append(r)
-    if removed:
-        _save_local_rows(kept)
-    return removed
+def _extract_report_date(lines: list[str], fallback_date: str) -> str:
+    joined = "\n".join(lines[:18])
+    for m in re.finditer(r"(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2})", joined):
+        parsed = _parse_date_token(m.group(1))
+        if parsed:
+            return parsed
+    return fallback_date or today_ist_str()
 
 
-def add_or_update_trade(entry: dict[str, Any], row_id: int | None = None) -> dict[str, Any]:
-    rows = _load_local_rows()
-    metrics = compute_pnl_metrics(entry["mtm_pnl"], entry.get("net_pnl"))
-    now_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
-
-    max_id = 0
-    for r in rows:
-        try:
-            max_id = max(max_id, int(r.get("id", 0)))
-        except (TypeError, ValueError):
-            continue
-
-    exit_raw = entry.get("exit_pct")
-    exit_val = None if exit_raw in (None, "", "null") else round(float(exit_raw), 2)
-
-    record = {
-        "id": int(row_id) if row_id is not None else (max_id + 1),
-        "trade_date": str(entry["trade_date"]),
-        "index_monitored": str(entry["index_monitored"]).strip(),
-        "instrument_detail": str(entry["instrument_detail"]).strip(),
-        "lots_purchased": round(float(entry.get("lots_purchased", 1)), 2),
-        "exit_pct": exit_val,
-        "target_100_hit": bool(entry.get("target_100_hit", False)),
-        **metrics,
-        "notes": str(entry.get("notes") or "").strip(),
-        "updated_at_ist": now_ist,
-    }
-
-    updated = False
-    for idx, existing in enumerate(rows):
-        try:
-            if int(existing.get("id", -1)) == int(record["id"]):
-                rows[idx] = record
-                updated = True
-                break
-        except (TypeError, ValueError):
-            continue
-    if not updated:
-        rows.append(record)
-
-    rows.sort(key=lambda r: (str(r.get("trade_date", "")), int(r.get("id", 0))), reverse=True)
-    _save_local_rows(rows)
-    _sync_supabase(record)
-    return record
+def _detect_index(symbol_code: str, symbol_name: str, segment: str) -> str:
+    blob = f"{symbol_code} {symbol_name} {segment}".upper()
+    if "BANKNIFTY" in blob or "NIFTYBANK" in blob:
+        return "BANKNIFTY"
+    if "FINNIFTY" in blob:
+        return "FINNIFTY"
+    if "MIDCPNIFTY" in blob or "MIDCAP" in blob:
+        return "MIDCPNIFTY"
+    if "SENSEX" in blob or "BSX" in blob:
+        return "SENSEX"
+    if "NIFTY" in blob:
+        return "NIFTY50"
+    return "STOCK"
 
 
-def build_pnl_summary() -> dict[str, Any]:
-    rows = list_trades()
-    chronological = list(reversed(rows))
-
-    total_mtm = 0.0
-    total_net_settled = 0.0
-    total_charges = 0.0
-    offering_settled = 0.0
-    offering_provisional = 0.0
-    pending_net_count = 0
-    target_100_count = 0
-
-    by_date: dict[str, dict[str, Any]] = {}
-    cum_mtm = 0.0
-    cum_net = 0.0
-    cum_offering = 0.0
-
-    for r in chronological:
-        d = str(r.get("trade_date") or "")
-        mtm = float(r.get("mtm_pnl") or 0.0)
-        net_raw = r.get("net_pnl")
-        net = float(net_raw) if net_raw is not None else None
-        charges = float(r.get("charges") or 0.0) if net is not None else 0.0
-        offering = float(r.get("balaji_offering_20") or 0.0)
-        is_prov = bool(r.get("offering_is_provisional", False))
-
-        total_mtm += mtm
-        if net is not None:
-            total_net_settled += net
-            total_charges += charges
-        else:
-            pending_net_count += 1
-
-        if is_prov:
-            offering_provisional += offering
-        else:
-            offering_settled += offering
-
-        if r.get("target_100_hit"):
-            target_100_count += 1
-
-        cum_mtm += mtm
-        if net is not None:
-            cum_net += net
-        cum_offering += offering
-
-        bucket = by_date.setdefault(
-            d,
-            {
-                "date": d,
-                "daily_mtm": 0.0,
-                "daily_net": 0.0,
-                "daily_charges": 0.0,
-                "daily_offering": 0.0,
-                "cum_mtm": 0.0,
-                "cum_net": 0.0,
-                "cum_offering": 0.0,
-            },
-        )
-        bucket["daily_mtm"] = round(bucket["daily_mtm"] + mtm, 2)
-        if net is not None:
-            bucket["daily_net"] = round(bucket["daily_net"] + net, 2)
-            bucket["daily_charges"] = round(bucket["daily_charges"] + charges, 2)
-        bucket["daily_offering"] = round(bucket["daily_offering"] + offering, 2)
-        bucket["cum_mtm"] = round(cum_mtm, 2)
-        bucket["cum_net"] = round(cum_net, 2)
-        bucket["cum_offering"] = round(cum_offering, 2)
-
-    return {
-        "trade_count": len(rows),
-        "pending_net_count": pending_net_count,
-        "target_100_count": target_100_count,
-        "total_mtm": round(total_mtm, 2),
-        "total_net_settled": round(total_net_settled, 2),
-        "total_charges": round(total_charges, 2),
-        "offering_settled": round(offering_settled, 2),
-        "offering_provisional": round(offering_provisional, 2),
-        "offering_total": round(offering_settled + offering_provisional, 2),
-        "series": list(by_date.values()),
-    }
+def _to_float(val, default=None):
+    if val is None:
+        return default
+    s = str(val).replace(",", "").replace("?", "").strip()
+    if not s or s in ("-", "--", "NA", "N/A", "None"):
+        return default
+    try:
+        return float(s)
+    except ValueError:
+        return default
 
 
-import csv
-import hashlib
-import io
-import re
+def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) -> dict:
+    if not csv_text or not csv_text.strip():
+        return {"ok": False, "error": "CSV file is empty."}
 
-
-def _make_dedup_key(row: dict[str, Any]) -> str:
-    parts = [
-        str(row.get("trade_date") or "").strip(),
-        str(row.get("index_monitored") or "").strip().upper(),
-        str(row.get("instrument_detail") or "").strip().upper(),
-        f"{float(row.get('lots_purchased') or 0):.4f}",
-        f"{float(row.get('mtm_pnl') or 0):.2f}",
-        f"{float(row.get('net_pnl')):.2f}" if row.get("net_pnl") is not None else "PENDING",
-        str(row.get("notes") or "").strip().upper(),
-    ]
-    raw = "|".join(parts)
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
-
-
-def _extract_date_from_text(text: str, fallback: str | None = None) -> str:
-    # Look for Download Timestamp like 30/11/2026 20:28:41 IST or YYYY-MM-DD
-    m_dmy = re.search(r"\b(\d{2})/(\d{2})/(\d{4})\b", text)
-    if m_dmy:
-        dd, mm, yyyy = m_dmy.group(1), m_dmy.group(2), m_dmy.group(3)
-        return f"{yyyy}-{mm}-{dd}"
-    m_ymd = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", text)
-    if m_ymd:
-        return m_ymd.group(1)
-    return fallback or datetime.now(IST).strftime("%Y-%m-%d")
-
-
-def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) -> dict[str, Any]:
-    lines = (csv_text or "").splitlines()
-    if not lines:
-        return {"ok": False, "error": "Uploaded CSV is empty.", "imported": 0, "skipped_duplicates": 0}
-
-    summary_kv: dict[str, str] = {}
-    header_idx: int | None = None
-
+    lines = csv_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    header_idx = None
     for idx, line in enumerate(lines):
-        row_cells = next(csv.reader([line])) if line.strip() else []
-        if len(row_cells) >= 2 and row_cells[0].strip() and not row_cells[0].strip().startswith("Symbol name"):
-            summary_kv[row_cells[0].strip().lower()] = row_cells[1].strip()
-        if any(c.strip().lower() == "symbol name" for c in row_cells) and any(
-            c.strip().lower() == "gross p&l" for c in row_cells
-        ):
+        low = line.lower()
+        if "symbol" in low and ("gross" in low or "p&l" in low or "pnl" in low or "buy" in low):
             header_idx = idx
             break
 
     if header_idx is None:
-        return {
-            "ok": False,
-            "error": "Could not find FYERS trade table header (Symbol name, Gross P&L).",
-            "imported": 0,
-            "skipped_duplicates": 0,
-        }
+        return {"ok": False, "error": "Could not locate trade table header in FYERS CSV."}
 
-    meta_blob = "\n".join(lines[:header_idx])
-    default_date = _extract_date_from_text(meta_blob, trade_date_fallback)
+    report_date = _extract_report_date(lines[:header_idx], trade_date_fallback or today_ist_str())
+    table_text = "\n".join(lines[header_idx:])
+    reader = csv.DictReader(io.StringIO(table_text))
 
-    report_net_pnl: float | None = None
-    report_gross_pnl: float | None = None
-    for k in ("net p&l", "net pnl"):
-        if k in summary_kv and summary_kv[k] not in ("", "-"):
-            try:
-                report_net_pnl = float(summary_kv[k].replace(",", ""))
-            except ValueError:
-                pass
-    for k in ("gross p&l", "gross pnl"):
-        if k in summary_kv and summary_kv[k] not in ("", "-"):
-            try:
-                report_gross_pnl = float(summary_kv[k].replace(",", ""))
-            except ValueError:
-                pass
-
-    table_io = io.StringIO("\n".join(lines[header_idx:]))
-    reader = csv.DictReader(table_io)
-    parsed_rows: list[dict[str, Any]] = []
-
-    for r in reader:
-        sym = (r.get("Symbol name") or r.get("Symbol code") or "").strip()
-        if not sym or sym.lower().startswith("total"):
-            continue
-        gross_raw = (r.get("Gross P&L") or "0").replace(",", "").strip()
-        try:
-            gross_val = float(gross_raw)
-        except ValueError:
-            continue
-
-        segment = (r.get("Segment") or "STOCK").strip().upper()
-        sym_code = (r.get("Symbol code") or "").strip()
-        buy_qty = (r.get("Buy qty") or "").strip()
-        sell_qty = (r.get("Sell qty") or "").strip()
-        buy_px = (r.get("Buy price") or "").strip()
-        sell_px = (r.get("Sell price") or "").strip()
-
-        index_monitored = "STOCK"
-        for idx_name in ("NIFTY50", "BANKNIFTY", "SENSEX", "FINNIFTY", "MIDCPNIFTY"):
-            if idx_name in sym.upper():
-                index_monitored = idx_name
-                break
-
-        detail = f"{sym} ({sym_code})" if sym_code and sym_code not in sym else sym
-        note_parts = [f"Seg:{segment}"]
-        if buy_qty or sell_qty:
-            note_parts.append(f"Qty:{buy_qty}/{sell_qty}")
-        if buy_px or sell_px:
-            note_parts.append(f"Px:{buy_px}->{sell_px}")
-
-        parsed_rows.append({
-            "trade_date": default_date,
-            "index_monitored": index_monitored,
-            "instrument_detail": detail,
-            "lots_purchased": float(buy_qty or sell_qty or 1),
-            "exit_pct": None,
-            "target_100_hit": False,
-            "mtm_pnl": gross_val,
-            "net_pnl": None,
-            "notes": " | ".join(note_parts),
-        })
-
-    # If a single trade row matches the report-level Gross P&L and Net P&L is present, attach Net P&L directly
-    if len(parsed_rows) == 1 and report_net_pnl is not None:
-        if report_gross_pnl is None or abs(parsed_rows[0]["mtm_pnl"] - report_gross_pnl) < 0.05:
-            parsed_rows[0]["net_pnl"] = report_net_pnl
-
-    existing_rows = _load_local_rows()
-    existing_keys = {
-        str(r.get("dedup_key") or _make_dedup_key(r))
+    existing_rows = list_trades(force_supabase=True)
+    seen_keys = {
+        str(r.get("dedup_key") or "").strip()
         for r in existing_rows
+        if r.get("dedup_key")
     }
+    for r in existing_rows:
+        fallback_fp = hashlib.sha256(
+            f"{r.get('trade_date')}|{r.get('index_monitored')}|{r.get('instrument_detail')}|{r.get('mtm_pnl')}|{r.get('net_pnl')}".encode("utf-8")
+        ).hexdigest()
+        seen_keys.add(fallback_fp)
 
     imported_count = 0
-    skipped_count = 0
+    skipped_dups = 0
 
-    for item in parsed_rows:
-        dkey = _make_dedup_key(item)
-        if dkey in existing_keys:
-            skipped_count += 1
+    for row in reader:
+        if not row:
             continue
-        saved = add_or_update_trade(item)
-        saved["dedup_key"] = dkey
-        # Persist dedup_key on the saved local row
-        rows_now = _load_local_rows()
-        for idx, er in enumerate(rows_now):
-            if int(er.get("id", -1)) == int(saved.get("id", -2)):
-                rows_now[idx]["dedup_key"] = dkey
-                break
-        _save_local_rows(rows_now)
-        existing_keys.add(dkey)
+        sym_name = (row.get("Symbol name") or row.get("Symbol Name") or row.get("Scrip Name") or "").strip()
+        sym_code = (row.get("Symbol code") or row.get("Symbol Code") or row.get("Symbol") or "").strip()
+        segment = (row.get("Segment") or "").strip()
+        if not sym_name and not sym_code:
+            continue
+        if sym_name.lower() in ("total", "grand total", "summary"):
+            continue
+
+        gross_pnl = _to_float(row.get("Gross P&L") or row.get("Gross PnL") or row.get("Realised P&L") or row.get("P&L"), 0.0)
+        net_pnl = _to_float(row.get("Net P&L") or row.get("Net PnL"), None)
+        buy_qty = _to_float(row.get("Buy qty") or row.get("Buy Qty") or row.get("Qty"), 1.0)
+        sell_qty = _to_float(row.get("Sell qty") or row.get("Sell Qty"), buy_qty)
+        buy_price = _to_float(row.get("Buy price") or row.get("Buy Price"), None)
+        sell_price = _to_float(row.get("Sell price") or row.get("Sell Price"), None)
+
+        exit_pct = None
+        if buy_price and buy_price > 0 and sell_price is not None:
+            exit_pct = round(((sell_price - buy_price) / buy_price) * 100.0, 2)
+
+        idx_mon = _detect_index(sym_code, sym_name, segment)
+        inst_detail = sym_code or sym_name
+        if sym_name and sym_code and sym_name.upper() not in sym_code.upper():
+            inst_detail = f"{sym_code} ({sym_name})"
+
+        lots_val = buy_qty or sell_qty or 1.0
+        dedup_key = hashlib.sha256(
+            f"FYERS|{report_date}|{sym_code}|{sym_name}|{segment}|{gross_pnl}|{net_pnl}|{buy_qty}|{sell_qty}|{buy_price}|{sell_price}".encode("utf-8")
+        ).hexdigest()
+
+        if dedup_key in seen_keys:
+            skipped_dups += 1
+            continue
+
+        seen_keys.add(dedup_key)
+        note_parts = ["Source: FYERS Realised P&L CSV"]
+        if segment:
+            note_parts.append(f"Seg:{segment}")
+        if buy_price is not None and sell_price is not None:
+            note_parts.append(f"Buy:{buy_price} -> Sell:{sell_price}")
+
+        add_or_update_trade({
+            "trade_date": report_date,
+            "index_monitored": idx_mon,
+            "instrument_detail": inst_detail,
+            "lots_purchased": lots_val,
+            "exit_pct": exit_pct,
+            "target_100_hit": False,
+            "mtm_pnl": gross_pnl,
+            "net_pnl": net_pnl,
+            "dedup_key": dedup_key,
+            "notes": " | ".join(note_parts),
+        })
         imported_count += 1
 
+    rows = list_trades(force_supabase=False)
+    summary = build_pnl_summary(rows)
     return {
         "ok": True,
-        "parsed_total": len(parsed_rows),
         "imported": imported_count,
-        "skipped_duplicates": skipped_count,
-        "rows": list_trades(),
-        "summary": build_pnl_summary(),
+        "skipped_duplicates": skipped_dups,
+        "rows": rows,
+        "summary": summary,
+    }
+
+
+def build_pnl_summary(rows: list[dict] | None = None) -> dict:
+    items = list(rows if rows is not None else list_trades())
+    chron = sorted(items, key=lambda r: (str(r.get("trade_date") or ""), int(r.get("id") or 0)))
+
+    total_mtm = 0.0
+    total_net_settled = 0.0
+    total_charges = 0.0
+    pending_net_count = 0
+    offering_total = 0.0
+
+    daily_map: dict[str, dict] = {}
+    for r in chron:
+        d = str(r.get("trade_date") or today_ist_str())[:10]
+        mtm = float(r.get("mtm_pnl") or 0.0)
+        net_raw = r.get("net_pnl")
+        has_net = net_raw is not None and net_raw != ""
+        net_val = float(net_raw) if has_net else None
+        chg_val = (mtm - net_val) if has_net else 0.0
+        off_val = float(r.get("balaji_offering_20") or 0.0)
+
+        total_mtm += mtm
+        if has_net:
+            total_net_settled += net_val
+            total_charges += chg_val
+        else:
+            pending_net_count += 1
+        offering_total += off_val
+
+        bucket = daily_map.setdefault(d, {"date": d, "mtm": 0.0, "net": 0.0, "charges": 0.0, "offering": 0.0})
+        bucket["mtm"] += mtm
+        if has_net:
+            bucket["net"] += net_val
+            bucket["charges"] += chg_val
+        bucket["offering"] += off_val
+
+    cum_mtm = 0.0
+    cum_net = 0.0
+    cum_offering = 0.0
+    series = []
+    for d in sorted(daily_map.keys()):
+        b = daily_map[d]
+        cum_mtm = round(cum_mtm + b["mtm"], 2)
+        cum_net = round(cum_net + b["net"], 2)
+        cum_offering = round(cum_offering + b["offering"], 2)
+        series.append({
+            "date": d,
+            "daily_mtm": round(b["mtm"], 2),
+            "daily_net": round(b["net"], 2),
+            "daily_charges": round(b["charges"], 2),
+            "daily_offering": round(b["offering"], 2),
+            "cum_mtm": cum_mtm,
+            "cum_net": cum_net,
+            "cum_offering": cum_offering,
+        })
+
+    return {
+        "trade_count": len(items),
+        "total_mtm": round(total_mtm, 2),
+        "total_net_settled": round(total_net_settled, 2),
+        "total_charges": round(total_charges, 2),
+        "pending_net_count": pending_net_count,
+        "offering_total": round(offering_total, 2),
+        "series": series,
     }
