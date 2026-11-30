@@ -652,11 +652,44 @@ def api_signal_diagnostics():
     db_detail = "Supabase check skipped"
     try:
         import os
+        from urllib.parse import urlparse
+        import socket
+
+        db_url = (os.getenv("DATABASE_URL") or "").strip()
         sb_url = (os.getenv("SUPABASE_URL") or "").strip()
         sb_key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
-        if not sb_url or not sb_key:
-            db_detail = "Supabase env vars missing"
-        else:
+
+        if db_url:
+            if "[YOUR-DATABASE-PASSWORD]" in db_url:
+                db_detail = "DATABASE_URL contains placeholder password"
+            else:
+                parsed = urlparse(db_url)
+                host = parsed.hostname or ""
+                port = parsed.port or 5432
+                connected = False
+                for mod_name in ("psycopg", "psycopg2"):
+                    try:
+                        drv = __import__(mod_name)
+                        with drv.connect(db_url, connect_timeout=4) as conn:
+                            with conn.cursor() as cur:
+                                cur.execute("SELECT 1")
+                                cur.fetchone()
+                        db_ok = True
+                        db_detail = f"Connected via DATABASE_URL ({host}:{port})"
+                        connected = True
+                        break
+                    except Exception as drv_exc:
+                        if mod_name == "psycopg2":
+                            db_detail = f"DATABASE_URL query failed: {drv_exc}"
+                if not connected and host:
+                    try:
+                        with socket.create_connection((host, port), timeout=4):
+                            db_ok = True
+                            db_detail = f"Reachable via DATABASE_URL ({host}:{port})"
+                    except Exception as sock_exc:
+                        db_ok = False
+                        db_detail = f"DATABASE_URL unreachable ({host}:{port}): {sock_exc}"
+        elif sb_url and sb_key:
             import urllib.request
             req = urllib.request.Request(
                 sb_url.rstrip("/") + "/rest/v1/signals?select=id&limit=1",
@@ -665,6 +698,8 @@ def api_signal_diagnostics():
             with urllib.request.urlopen(req, timeout=4) as resp:
                 db_ok = 200 <= resp.status < 300
                 db_detail = f"Connected (HTTP {resp.status})"
+        else:
+            db_detail = "DATABASE_URL and Supabase REST env vars missing"
     except Exception as exc:
         db_detail = f"Supabase unreachable: {exc}"
 
