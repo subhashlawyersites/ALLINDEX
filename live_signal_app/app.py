@@ -547,6 +547,7 @@ def api_feed_active():
 
 
 @app.route("/api/status")
+@app.route("/api/status")
 def api_status():
     states, sources, fyers_status = _build_all_states()
     return jsonify({
@@ -710,6 +711,11 @@ def api_signal_diagnostics():
         "signal": {"ok": signal_ok, "detail": signal_detail, "summary": sig_summary},
     })
 
+
+
+@app.route("/telemetry", methods=["GET"])
+def telemetry_gauge_page():
+    return render_template("telemetry_gauge.html")
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5055, debug=False)
