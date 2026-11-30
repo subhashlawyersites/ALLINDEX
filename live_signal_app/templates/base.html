@@ -1502,7 +1502,7 @@
     var auth = data.auth || {};
     var feed = data.feed || {};
     var supa = data.supabase || {};
-    var sig = data.signal_engine || {};
+    var sig = data.signal || data.signal_engine || {};
     var authWarn = !auth.ok && auth.fallback_csv;
     bodyEl.innerHTML =
       '<div class="sig-diag-row"><span>' + iconFor(auth.ok, authWarn) + '</span><div><strong>Fyers Auth:</strong> ' + (auth.detail || "") + '</div></div>' +
