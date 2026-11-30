@@ -13,8 +13,11 @@
       --border: rgba(148, 163, 184, 0.18);
       --text: #e2e8f0;
       --muted: #94a3b8;
+      --accent: #38bdf8;
       --gold: #facc15;
       --green: #22c55e;
+      --red: #ef4444;
+      --purple: #c084fc;
     }
     * { box-sizing: border-box; }
     body {
@@ -24,7 +27,7 @@
       background: var(--bg);
       color: var(--text);
     }
-    .wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 18px; }
+    .wrap { max-width: 1360px; margin: 0 auto; display: grid; gap: 18px; }
     .topbar {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px;
@@ -33,28 +36,34 @@
     .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
     .btn {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      padding: 8px 14px; border-radius: 9px; cursor: pointer; font-weight: 600; text-decoration: none;
-      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 13px; border-radius: 9px; cursor: pointer; font-weight: 600; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem;
     }
+    .btn:hover { border-color: rgba(56, 189, 248, 0.5); }
     .btn-primary { background: linear-gradient(135deg, #0284c7, #7c3aed); border-color: transparent; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
     .kpi {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
     }
-    .kpi .lbl { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 6px; }
+    .kpi .lbl { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.32rem; font-weight: 700; margin-top: 6px; }
     .gold-txt { color: var(--gold); }
     .green-txt { color: var(--green); }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .red-txt { color: var(--red); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
     .card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
     }
-    .card h2 { margin: 0 0 14px 0; font-size: 1.05rem; }
+    .card-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .card-head h2, .card h2 { margin: 0; font-size: 1.03rem; }
+    .card > h2 { margin-bottom: 14px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-    label { display: flex; flex-direction: column; gap: 5px; font-size: 0.84rem; color: var(--muted); }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; color: var(--muted); }
     input, select {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 10px; font-size: 0.92rem;
+      border-radius: 8px; padding: 8px 10px; font-size: 0.88rem;
     }
     .chk-row { display: flex; align-items: center; gap: 8px; padding-top: 22px; color: var(--text); font-size: 0.88rem; }
     .calc-strip {
@@ -63,13 +72,36 @@
       display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.9rem;
     }
     .actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .filter-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 10px; margin-bottom: 12px; align-items: end;
+    }
+    .summary-strip {
+      display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 14px; margin-bottom: 12px;
+      border-radius: 10px; background: rgba(192, 132, 252, 0.08); border: 1px solid rgba(192, 132, 252, 0.24);
+      font-size: 0.86rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { color: var(--muted); font-weight: 600; }
     .tbl-wrap { overflow-x: auto; }
-    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
     .badge-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
     .badge-warn { background: rgba(250, 204, 21, 0.16); color: #fde047; }
+    .badge-loss { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 999;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(1040px, 96vw); max-height: 90vh; overflow: auto;
+      background: var(--panel); border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px; padding: 20px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .modal-top {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px;
+    }
     @keyframes spinRing { to { transform: rotate(360deg); } }
     .spin {
       width: 14px; height: 14px; border-radius: 50%;
@@ -83,7 +115,7 @@
   <div class="topbar">
     <div>
       <h1>Real Trade Daily P/L &amp; Tirumala 20% Offering</h1>
-      <div class="sub">Enter trades at session close; add next-day contract note Net P/L to auto-calculate Charges (MTM &minus; Net P/L) &amp; Shri Lord Balaji 20% offering.</div>
+      <div class="sub">Session-close MTM logging, next-day contract note Net P/L reconciliation, auto Charges (MTM &minus; Net P/L) &amp; Shri Lord Balaji 20% offering.</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a class="btn" href="/">Dashboard</a>
@@ -181,29 +213,109 @@
 
   <div class="grid-2">
     <div class="card">
-      <h2>Cumulative MTM vs. Settled Net P/L</h2>
-      <canvas id="pnlCurveChart" height="190"></canvas>
+      <div class="card-head">
+        <h2>Line Chart ? Cumulative MTM vs. Settled Net P/L</h2>
+        <button type="button" class="btn" data-expand-chart="line">Expand Popup</button>
+      </div>
+      <canvas id="pnlCurveChart" height="195"></canvas>
     </div>
+
     <div class="card">
-      <h2>Daily Charges &amp; Lord Balaji 20% Offering</h2>
-      <canvas id="offeringChart" height="190"></canvas>
+      <div class="card-head">
+        <h2>Area Chart ? Cumulative MTM Growth Trajectory</h2>
+        <button type="button" class="btn" data-expand-chart="area">Expand Popup</button>
+      </div>
+      <canvas id="areaEquityChart" height="195"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Bar Chart ? Daily Charges &amp; 20% Offering</h2>
+        <button type="button" class="btn" data-expand-chart="bar">Expand Popup</button>
+      </div>
+      <canvas id="offeringChart" height="195"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Doughnut / Pie ? Win vs. Loss &amp; Asset Mix</h2>
+        <button type="button" class="btn" data-expand-chart="doughnut">Expand Popup</button>
+      </div>
+      <canvas id="mixDoughnutChart" height="195"></canvas>
     </div>
   </div>
 
   <div class="card">
-    <h2>Date-Wise Real Trade Log</h2>
-    <div class="actions" style="margin-top:0;margin-bottom:12px;">
-      <label style="flex-direction:row;align-items:center;gap:6px;">
-        <span>Date:</span>
+    <h2>Date-Wise Real Trade Log &amp; Multi-Criteria Filter</h2>
+
+    <div class="filter-grid">
+      <label>
+        From Date
+        <input type="date" id="filterFromDate" />
+      </label>
+      <label>
+        To Date
+        <input type="date" id="filterToDate" />
+      </label>
+      <label>
+        Exact Trade Date
         <input type="date" id="filterDateInput" />
       </label>
-      <select id="filterDateSelect" aria-label="Select trade date">
-        <option value="">All Dates</option>
-      </select>
-      <button type="button" class="btn" id="showAllDatesBtn">Show All Dates</button>
+      <label>
+        Quick Date List
+        <select id="filterDateSelect" aria-label="Select trade date">
+          <option value="">All Dates</option>
+        </select>
+      </label>
+      <label>
+        Index Monitored
+        <select id="filterIndexSelect">
+          <option value="">All Indices</option>
+          <option value="NIFTY50">NIFTY50</option>
+          <option value="BANKNIFTY">BANKNIFTY</option>
+          <option value="SENSEX">SENSEX</option>
+          <option value="FINNIFTY">FINNIFTY</option>
+          <option value="MIDCPNIFTY">MIDCPNIFTY</option>
+          <option value="STOCK">STOCK</option>
+        </select>
+      </label>
+      <label>
+        Instrument Type
+        <select id="filterInstrumentType">
+          <option value="">All (Option &amp; Stock)</option>
+          <option value="OPTION">Options (CALL / PUT)</option>
+          <option value="CALL">CALL Only (CE / CALL)</option>
+          <option value="PUT">PUT Only (PE / PUT)</option>
+          <option value="STOCK">Equity / Stock</option>
+        </select>
+      </label>
+      <label>
+        Outcome (Win / Loss)
+        <select id="filterOutcome">
+          <option value="">All Trades</option>
+          <option value="WIN">Win (Profit &gt; 0)</option>
+          <option value="LOSS">Loss (P/L &lt; 0)</option>
+          <option value="FLAT">Breakeven (0.00)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="actions" style="margin-top:0;margin-bottom:12px;">
+      <button type="button" class="btn" id="showAllDatesBtn">Reset All Filters</button>
       <button type="button" class="btn" id="filterPendingBtn">Pending Net P/L Only</button>
+      <button type="button" class="btn btn-primary" id="exportFilteredCsvBtn">Export Filtered CSV</button>
       <span class="sub" id="filterCountMsg"></span>
     </div>
+
+    <div class="summary-strip" id="filteredSummaryStrip">
+      <div><strong>Filtered Trades:</strong> <span id="fCount">0</span></div>
+      <div><strong>Win Rate:</strong> <span id="fWinRate">0.0%</span> (<span class="green-txt" id="fWins">0W</span> / <span class="red-txt" id="fLosses">0L</span>)</div>
+      <div><strong>Filtered MTM:</strong> <span id="fMtm">0.00</span></div>
+      <div><strong>Filtered Net P/L:</strong> <span class="green-txt" id="fNet">0.00</span></div>
+      <div><strong>Filtered Charges:</strong> <span id="fCharges">0.00</span></div>
+      <div><strong>Filtered 20% Offering:</strong> <span class="gold-txt" id="fOffering">0.00</span></div>
+    </div>
+
     <div class="tbl-wrap">
       <table>
         <thead>
@@ -227,13 +339,42 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="chartModal" role="dialog" aria-modal="true" aria-labelledby="chartModalTitle">
+  <div class="modal-box">
+    <div class="modal-top">
+      <div>
+        <h2 id="chartModalTitle" style="margin:0;font-size:1.15rem;">Expanded Chart View</h2>
+        <div class="sub" id="chartModalSub">Detailed inspection of your P/L, charges, mix, and offering metrics.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn" id="modalTogglePieBtn" style="display:none;">Switch Pie / Doughnut</button>
+        <button type="button" class="btn" id="closeChartModalBtn">Close (Esc)</button>
+      </div>
+    </div>
+    <canvas id="modalChartCanvas" height="140"></canvas>
+  </div>
+</div>
+
 <script>
 (function () {
   let currentRows = [];
+  let currentSummary = {};
   let curveChart = null;
+  let areaChart = null;
   let offeringChart = null;
+  let mixChart = null;
+  let modalChart = null;
+  let expandedKey = null;
+  let doughnutMode = "doughnut";
+
   let activeDateFilter = "";
+  let fromDateFilter = "";
+  let toDateFilter = "";
+  let indexFilter = "";
+  let instrumentTypeFilter = "";
+  let outcomeFilter = "";
   let pendingOnlyFilter = false;
+
   let busySave = false;
   let busyUpload = false;
 
@@ -241,6 +382,192 @@
     if (v === null || v === undefined || v === "") return "?";
     const n = Number(v);
     return Number.isFinite(n) ? n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "?";
+  }
+
+  function classifyRow(r) {
+    const idx = String(r.index_monitored || "").toUpperCase();
+    const inst = String(r.instrument_detail || "").toUpperCase();
+    const notes = String(r.notes || "").toUpperCase();
+    const combined = `${idx} ${inst} ${notes}`;
+    const isCall = /(CE|CALL)/.test(combined);
+    const isPut = /(PE|PUT)/.test(combined);
+    const isOption = isCall || isPut || (idx !== "STOCK" && /(OPTION|OPT)/.test(combined));
+    const isStock = !isOption && (idx === "STOCK" || notes.includes("SEG:EQUITY") || /-EQ/.test(combined));
+
+    const basis = (r.net_pnl !== null && r.net_pnl !== undefined && Number.isFinite(Number(r.net_pnl)))
+      ? Number(r.net_pnl)
+      : Number(r.mtm_pnl || 0);
+    const outcome = basis > 0 ? "WIN" : (basis < 0 ? "LOSS" : "FLAT");
+
+    return { isCall, isPut, isOption, isStock, outcome, basis };
+  }
+
+  function matchesActiveFilters(r) {
+    const rDate = String(r.trade_date || "");
+    const isPending = (r.net_pnl === null || r.net_pnl === undefined);
+    const idx = String(r.index_monitored || "").toUpperCase();
+    const meta = classifyRow(r);
+
+    if (activeDateFilter && rDate !== activeDateFilter) return false;
+    if (fromDateFilter && rDate < fromDateFilter) return false;
+    if (toDateFilter && rDate > toDateFilter) return false;
+    if (indexFilter && idx !== indexFilter) return false;
+    if (pendingOnlyFilter && !isPending) return false;
+
+    if (instrumentTypeFilter === "OPTION" && !meta.isOption) return false;
+    if (instrumentTypeFilter === "CALL" && !meta.isCall) return false;
+    if (instrumentTypeFilter === "PUT" && !meta.isPut) return false;
+    if (instrumentTypeFilter === "STOCK" && !meta.isStock) return false;
+
+    if (outcomeFilter && meta.outcome !== outcomeFilter) return false;
+    return true;
+  }
+
+  function buildChartConfig(key, rows, summary) {
+    const list = Array.isArray(summary && summary.series) ? summary.series : [];
+    const labels = list.map(s => s.date);
+
+    if (key === "line") {
+      return {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "Cumulative MTM", data: list.map(s => s.cum_mtm), borderColor: "#38bdf8", backgroundColor: "rgba(56, 189, 248, 0.15)", tension: 0.28 },
+            { label: "Cumulative Settled Net", data: list.map(s => s.cum_net), borderColor: "#22c55e", backgroundColor: "rgba(34, 197, 94, 0.15)", tension: 0.28 }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+          scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } }
+        }
+      };
+    }
+
+    if (key === "area") {
+      return {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Cumulative MTM Equity",
+              data: list.map(s => s.cum_mtm),
+              borderColor: "#c084fc",
+              backgroundColor: "rgba(192, 132, 252, 0.28)",
+              fill: true,
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+          scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } }
+        }
+      };
+    }
+
+    if (key === "bar") {
+      return {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Daily Charges", data: list.map(s => s.daily_charges), backgroundColor: "rgba(239, 68, 68, 0.72)" },
+            { label: "Cumulative 20% Offering", data: list.map(s => s.cum_offering), backgroundColor: "rgba(250, 204, 21, 0.82)" }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+          scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } }
+        }
+      };
+    }
+
+    const srcRows = Array.isArray(rows) ? rows : [];
+    let wins = 0, losses = 0, calls = 0, puts = 0, stocks = 0;
+    srcRows.forEach(r => {
+      const m = classifyRow(r);
+      if (m.outcome === "WIN") wins += 1;
+      else if (m.outcome === "LOSS") losses += 1;
+      if (m.isCall) calls += 1;
+      if (m.isPut) puts += 1;
+      if (m.isStock) stocks += 1;
+    });
+    if (wins + losses + calls + puts + stocks === 0) {
+      wins = 1;
+    }
+
+    return {
+      type: doughnutMode,
+      data: {
+        labels: ["Wins", "Losses", "CALL Trades", "PUT Trades", "Equity / Stock"],
+        datasets: [{
+          data: [wins, losses, calls, puts, stocks],
+          backgroundColor: ["#22c55e", "#ef4444", "#38bdf8", "#f59e0b", "#c084fc"],
+          borderColor: "#0e1626",
+          borderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: "#e2e8f0" } } }
+      }
+    };
+  }
+
+  function renderCharts(rows, summary) {
+    if (typeof Chart === "undefined") return;
+    const c1 = document.getElementById("pnlCurveChart")?.getContext("2d");
+    const c2 = document.getElementById("areaEquityChart")?.getContext("2d");
+    const c3 = document.getElementById("offeringChart")?.getContext("2d");
+    const c4 = document.getElementById("mixDoughnutChart")?.getContext("2d");
+
+    if (curveChart) curveChart.destroy();
+    if (areaChart) areaChart.destroy();
+    if (offeringChart) offeringChart.destroy();
+    if (mixChart) mixChart.destroy();
+
+    if (c1) curveChart = new Chart(c1, buildChartConfig("line", rows, summary));
+    if (c2) areaChart = new Chart(c2, buildChartConfig("area", rows, summary));
+    if (c3) offeringChart = new Chart(c3, buildChartConfig("bar", rows, summary));
+    if (c4) mixChart = new Chart(c4, buildChartConfig("doughnut", rows, summary));
+
+    if (expandedKey) {
+      renderModalChart(expandedKey, rows, summary);
+    }
+  }
+
+  function renderModalChart(key, rows, summary) {
+    if (typeof Chart === "undefined") return;
+    const ctx = document.getElementById("modalChartCanvas")?.getContext("2d");
+    if (!ctx) return;
+    if (modalChart) modalChart.destroy();
+    modalChart = new Chart(ctx, buildChartConfig(key, rows, summary));
+  }
+
+  function openChartModal(key, titleText) {
+    expandedKey = key;
+    const backdrop = document.getElementById("chartModal");
+    const titleEl = document.getElementById("chartModalTitle");
+    const toggleBtn = document.getElementById("modalTogglePieBtn");
+    if (titleEl) titleEl.textContent = titleText || "Expanded Chart View";
+    if (toggleBtn) toggleBtn.style.display = (key === "doughnut") ? "inline-flex" : "none";
+    if (backdrop) backdrop.classList.add("open");
+    renderModalChart(key, currentRows, currentSummary);
+  }
+
+  function closeChartModal() {
+    expandedKey = null;
+    const backdrop = document.getElementById("chartModal");
+    if (backdrop) backdrop.classList.remove("open");
+    if (modalChart) {
+      modalChart.destroy();
+      modalChart = null;
+    }
   }
 
   function updateLiveCalc() {
@@ -266,39 +593,6 @@
     }
   }
 
-  function renderCharts(series) {
-    if (typeof Chart === "undefined") return;
-    const list = Array.isArray(series) ? series : [];
-    const labels = list.map(s => s.date);
-    const ctx1 = document.getElementById("pnlCurveChart").getContext("2d");
-    if (curveChart) curveChart.destroy();
-    curveChart = new Chart(ctx1, {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          { label: "Cumulative MTM", data: list.map(s => s.cum_mtm), borderColor: "#38bdf8", tension: 0.25 },
-          { label: "Cumulative Settled Net", data: list.map(s => s.cum_net), borderColor: "#22c55e", tension: 0.25 }
-        ]
-      },
-      options: { responsive: true, plugins: { legend: { labels: { color: "#e2e8f0" } } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } } }
-    });
-
-    const ctx2 = document.getElementById("offeringChart").getContext("2d");
-    if (offeringChart) offeringChart.destroy();
-    offeringChart = new Chart(ctx2, {
-      type: "bar",
-      data: {
-        labels,
-        datasets: [
-          { label: "Daily Charges", data: list.map(s => s.daily_charges), backgroundColor: "rgba(239, 68, 68, 0.65)" },
-          { label: "Cumulative 20% Offering", data: list.map(s => s.cum_offering), backgroundColor: "rgba(250, 204, 21, 0.75)" }
-        ]
-      },
-      options: { responsive: true, plugins: { legend: { labels: { color: "#e2e8f0" } } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } } }
-    });
-  }
-
   function syncDateSelectOptions(rows) {
     const sel = document.getElementById("filterDateSelect");
     if (!sel) return;
@@ -318,28 +612,72 @@
     const tbody = document.getElementById("tradeRowsBody");
     const msgEl = document.getElementById("filterCountMsg");
     if (!tbody) return;
+
     const trs = Array.from(tbody.querySelectorAll("tr"));
     let visible = 0;
-    trs.forEach(tr => {
-      const rDate = tr.getAttribute("data-trade-date") || "";
-      const isPending = tr.getAttribute("data-net-pending") === "1";
-      const show = (!activeDateFilter || rDate === activeDateFilter) && (!pendingOnlyFilter || isPending);
-      tr.style.display = show ? "" : "none";
-      if (show) visible += 1;
+    let wins = 0;
+    let losses = 0;
+    let fMtm = 0;
+    let fNet = 0;
+    let fCharges = 0;
+    let fOffering = 0;
+
+    currentRows.forEach((r, idx) => {
+      const tr = trs[idx];
+      const show = matchesActiveFilters(r);
+      if (tr) tr.style.display = show ? "" : "none";
+      if (!show) return;
+
+      visible += 1;
+      const meta = classifyRow(r);
+      if (meta.outcome === "WIN") wins += 1;
+      else if (meta.outcome === "LOSS") losses += 1;
+
+      const mtmVal = Number(r.mtm_pnl || 0);
+      fMtm += mtmVal;
+      if (r.net_pnl !== null && r.net_pnl !== undefined && Number.isFinite(Number(r.net_pnl))) {
+        const netVal = Number(r.net_pnl);
+        fNet += netVal;
+        fCharges += Number(r.charges ?? (mtmVal - netVal));
+      }
+      fOffering += Number(r.balaji_offering_20 || 0);
     });
+
+    const decisive = wins + losses;
+    const winRate = decisive > 0 ? ((wins / decisive) * 100).toFixed(1) + "%" : "0.0%";
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    setTxt("fCount", String(visible));
+    setTxt("fWinRate", winRate);
+    setTxt("fWins", `${wins}W`);
+    setTxt("fLosses", `${losses}L`);
+    setTxt("fMtm", fmt(Number(fMtm.toFixed(2))));
+    setTxt("fNet", fmt(Number(fNet.toFixed(2))));
+    setTxt("fCharges", fmt(Number(fCharges.toFixed(2))));
+    setTxt("fOffering", fmt(Number(fOffering.toFixed(2))));
+
     if (msgEl) {
       const parts = [];
-      if (activeDateFilter) parts.push(`Date: ${activeDateFilter}`);
-      if (pendingOnlyFilter) parts.push("Pending Contract Note");
+      if (activeDateFilter) parts.push(`Date=${activeDateFilter}`);
+      if (fromDateFilter || toDateFilter) parts.push(`Range=${fromDateFilter || "..."} to ${toDateFilter || "..."}`);
+      if (indexFilter) parts.push(`Index=${indexFilter}`);
+      if (instrumentTypeFilter) parts.push(`Type=${instrumentTypeFilter}`);
+      if (outcomeFilter) parts.push(`Outcome=${outcomeFilter}`);
+      if (pendingOnlyFilter) parts.push("Pending Net P/L");
       msgEl.textContent = parts.length
-        ? `Showing ${visible} of ${trs.length} trade(s) (${parts.join(" + ")})`
-        : `Showing all ${trs.length} trade(s)`;
+        ? `Showing ${visible} of ${currentRows.length} trade(s) (${parts.join(" ? ")})`
+        : `Showing all ${currentRows.length} trade(s)`;
     }
   }
 
   function renderTableAndSummary(rows, summary) {
     currentRows = Array.isArray(rows) ? rows : [];
-    const s = summary || {};
+    currentSummary = summary || {};
+    const s = currentSummary;
+
     document.getElementById("kpiMtm").textContent = fmt(s.total_mtm ?? 0);
     document.getElementById("kpiNet").textContent = fmt(s.total_net_settled ?? 0);
     document.getElementById("kpiCharges").textContent = fmt(s.total_charges ?? 0);
@@ -351,8 +689,6 @@
     currentRows.forEach(r => {
       const tr = document.createElement("tr");
       const isPending = (r.net_pnl === null || r.net_pnl === undefined);
-      tr.setAttribute("data-trade-date", r.trade_date || "");
-      tr.setAttribute("data-net-pending", isPending ? "1" : "0");
       const chgDisplay = isPending ? '<span class="badge badge-warn">Pending</span>' : fmt(r.charges);
       const offTag = r.offering_is_provisional ? ' <span class="badge badge-warn">Prov</span>' : "";
       tr.innerHTML = `
@@ -406,7 +742,7 @@
 
     syncDateSelectOptions(currentRows);
     applyRowFilters();
-    renderCharts(s.series || []);
+    renderCharts(currentRows, currentSummary);
   }
 
   function resetForm() {
@@ -438,27 +774,72 @@
     document.getElementById("instrumentDetail").focus();
   });
 
+  document.querySelectorAll("[data-expand-chart]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-expand-chart");
+      const heading = btn.closest(".card-head")?.querySelector("h2")?.textContent || "Expanded Chart";
+      openChartModal(key, heading);
+    });
+  });
+
+  document.getElementById("modalTogglePieBtn")?.addEventListener("click", () => {
+    doughnutMode = (doughnutMode === "doughnut") ? "pie" : "doughnut";
+    renderCharts(currentRows, currentSummary);
+  });
+
+  document.getElementById("closeChartModalBtn")?.addEventListener("click", closeChartModal);
+  document.getElementById("chartModal")?.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "chartModal") closeChartModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeChartModal();
+  });
+
+  document.getElementById("filterFromDate")?.addEventListener("change", (e) => {
+    fromDateFilter = e.target.value || "";
+    applyRowFilters();
+  });
+  document.getElementById("filterToDate")?.addEventListener("change", (e) => {
+    toDateFilter = e.target.value || "";
+    applyRowFilters();
+  });
   document.getElementById("filterDateInput")?.addEventListener("change", (e) => {
     activeDateFilter = e.target.value || "";
     const sel = document.getElementById("filterDateSelect");
     if (sel) sel.value = activeDateFilter;
     applyRowFilters();
   });
-
   document.getElementById("filterDateSelect")?.addEventListener("change", (e) => {
     activeDateFilter = e.target.value || "";
     const inp = document.getElementById("filterDateInput");
     if (inp) inp.value = activeDateFilter;
     applyRowFilters();
   });
+  document.getElementById("filterIndexSelect")?.addEventListener("change", (e) => {
+    indexFilter = e.target.value || "";
+    applyRowFilters();
+  });
+  document.getElementById("filterInstrumentType")?.addEventListener("change", (e) => {
+    instrumentTypeFilter = e.target.value || "";
+    applyRowFilters();
+  });
+  document.getElementById("filterOutcome")?.addEventListener("change", (e) => {
+    outcomeFilter = e.target.value || "";
+    applyRowFilters();
+  });
 
   document.getElementById("showAllDatesBtn")?.addEventListener("click", () => {
     activeDateFilter = "";
+    fromDateFilter = "";
+    toDateFilter = "";
+    indexFilter = "";
+    instrumentTypeFilter = "";
+    outcomeFilter = "";
     pendingOnlyFilter = false;
-    const inp = document.getElementById("filterDateInput");
-    const sel = document.getElementById("filterDateSelect");
-    if (inp) inp.value = "";
-    if (sel) sel.value = "";
+    ["filterDateInput", "filterFromDate", "filterToDate", "filterDateSelect", "filterIndexSelect", "filterInstrumentType", "filterOutcome"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
     applyRowFilters();
   });
 
