@@ -998,7 +998,7 @@
           "fail",
           "/api/status Fetch",
           isAbort ? `Timed out after ${ms} ms.` : `Fetch error: ${err && err.message ? err.message : "Network/CORS failure"} (${ms} ms).`,
-          "Verify Flask is running on http://127.0.0.1:5055 (matching FYERS_REDIRECT_URI=http://127.0.0.1:5055/fyers/callback), open http://127.0.0.1:5055/telemetry, and check if _build_all_states() is waiting on Fyers/network calls."
+          "Verify Flask is running on ${window.location.origin} (matching FYERS_REDIRECT_URI=https://allindex.onrender.com/fyers/callback), open ${window.location.origin}/telemetry, and check if _build_all_states() is waiting on Fyers/network calls."
         );
       }
 
@@ -1013,7 +1013,7 @@
             "warn",
             "Market Feed / Broker Session",
             fyersObj.message || fyersObj.status || "Broker/live feed not marked connected.",
-            "Check FYERS_REDIRECT_URI=http://127.0.0.1:5055/fyers/callback, refresh your Fyers access token if needed, and verify market hours/feed status."
+            "Check FYERS_REDIRECT_URI=https://allindex.onrender.com/fyers/callback, refresh your Fyers access token if needed, and verify market hours/feed status."
           );
         }
 
