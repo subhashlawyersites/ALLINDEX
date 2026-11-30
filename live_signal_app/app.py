@@ -592,5 +592,89 @@ def api_lifecycle_events():
     return jsonify({"events": events, "count": len(events)})
 
 
+
+@app.route("/api/signal-diagnostics")
+def api_signal_diagnostics():
+    from fyers_auth import load_access_token
+    from data_provider import fetch_latest_candles
+    from signal_engine import INDEX_CONFIGS, evaluate_index_signal
+
+    token_data = None
+    auth_ok = False
+    auth_detail = "Token missing or unreadable"
+    try:
+        token_data = load_access_token()
+        if isinstance(token_data, dict) and (token_data.get("access_token") or token_data.get("token")):
+            auth_ok = True
+            auth_detail = "Access token loaded"
+        elif token_data:
+            auth_ok = True
+            auth_detail = "Token object loaded"
+    except Exception as exc:
+        auth_detail = f"Auth check error: {exc}"
+
+    active_key = "NIFTY50"
+    try:
+        from data_provider import get_active_feed_index
+        active_key = get_active_feed_index() or "NIFTY50"
+    except Exception:
+        pass
+    if active_key not in INDEX_CONFIGS:
+        active_key = "NIFTY50"
+
+    feed_ok = False
+    feed_detail = "No candles returned"
+    signal_ok = False
+    signal_detail = "Signal engine did not evaluate"
+    sig_summary = {}
+    try:
+        df, src = fetch_latest_candles(active_key, lookback_days=10, allow_fyers=True, force_refresh=False)
+        row_cnt = len(df) if df is not None else 0
+        feed_ok = row_cnt > 0
+        feed_detail = f"Source: {src} ({row_cnt} bars on {active_key})"
+        if row_cnt > 0:
+            st = evaluate_index_signal(df, active_key).to_dict()
+            signal_ok = True
+            signal_detail = f"{st.get('status')} ? {st.get('status_reason')}"
+            sig_summary = {
+                "index": active_key,
+                "bar_time": st.get("last_bar_time"),
+                "last_close": st.get("last_close"),
+                "armed_dir": st.get("armed_dir"),
+                "entry_price": st.get("entry_price"),
+                "stop_price": st.get("stop_price"),
+                "target_price": st.get("target_price"),
+            }
+    except Exception as exc:
+        feed_detail = f"Feed error: {exc}"
+
+    db_ok = False
+    db_detail = "Supabase check skipped"
+    try:
+        import os
+        sb_url = (os.getenv("SUPABASE_URL") or "").strip()
+        sb_key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY") or "").strip()
+        if not sb_url or not sb_key:
+            db_detail = "Supabase env vars missing"
+        else:
+            import urllib.request
+            req = urllib.request.Request(
+                sb_url.rstrip("/") + "/rest/v1/signals?select=id&limit=1",
+                headers={"apikey": sb_key, "Authorization": f"Bearer {sb_key}"},
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                db_ok = 200 <= resp.status < 300
+                db_detail = f"Connected (HTTP {resp.status})"
+    except Exception as exc:
+        db_detail = f"Supabase unreachable: {exc}"
+
+    return jsonify({
+        "auth": {"ok": auth_ok, "detail": auth_detail},
+        "feed": {"ok": feed_ok, "detail": feed_detail},
+        "supabase": {"ok": db_ok, "detail": db_detail},
+        "signal": {"ok": signal_ok, "detail": signal_detail, "summary": sig_summary},
+    })
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5055, debug=False)
