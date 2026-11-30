@@ -79,6 +79,12 @@
         <div class="chk-row"><input type="checkbox" id="target100Hit" name="target_100_hit" /><label for="target100Hit" style="flex-direction:row;margin:0;color:var(--text);">100% Target Hit</label></div>
         <label style="grid-column: span 2;">Notes (Optional)<input type="text" id="notes" name="notes" placeholder="Order remarks, contract note reference, etc." /></label>
       </div>
+      <div class="actions" style="margin-top:10px;">
+        <span class="sub">Quick Tag:</span>
+        <button type="button" class="btn" data-preset=" CALL">+ CALL</button>
+        <button type="button" class="btn" data-preset=" PUT">+ PUT</button>
+        <button type="button" class="btn" data-preset-stock="1">Manual Stock Mode</button>
+      </div>
       <div class="calc-strip">
         <div><strong>Auto Charges (MTM &minus; Net):</strong> <span id="liveCharges">Pending Net P/L</span></div>
         <div><strong>Lord Balaji 20% Offering:</strong> <span class="gold-txt" id="liveOffering">0.00</span> <span id="liveOfferingTag" class="sub"></span></div>
@@ -106,6 +112,18 @@
   </div>
   <div class="card">
     <h2>Date-Wise Real Trade Log</h2>
+    <div class="actions" style="margin-top:0;margin-bottom:12px;">
+      <label style="flex-direction:row;align-items:center;gap:6px;">
+        <span>Date:</span>
+        <input type="date" id="filterDateInput" />
+      </label>
+      <select id="filterDateSelect" aria-label="Select trade date">
+        <option value="">All Dates</option>
+      </select>
+      <button type="button" class="btn" id="showAllDatesBtn">Show All Dates</button>
+      <button type="button" class="btn" id="filterPendingBtn">Pending Net P/L Only</button>
+      <span class="sub" id="filterCountMsg"></span>
+    </div>
     <div class="tbl-wrap">
       <table>
         <thead><tr><th>Date</th><th>Index</th><th>Option / Stock</th><th>Lots</th><th>Exit %</th><th>100% Tgt</th><th>MTM P/L</th><th>Net P/L</th><th>Charges</th><th>20% Offering</th><th>Actions</th></tr></thead>
@@ -197,7 +215,106 @@
         document.getElementById("notes").value = row.notes || "";
         document.getElementById("formTitle").textContent = `Edit Trade #${row.id} (Update Contract Note Net P/L)`;
         document.getElementById("saveBtnText").textContent = "Update Trade Entry";
-        updateLiveCalc();
+      
+  document.querySelectorAll("[data-preset]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const inp = document.getElementById("instrumentDetail");
+      const tag = btn.getAttribute("data-preset") || "";
+      if (!inp.value.trim()) {
+        inp.value = tag.trim();
+      } else if (!inp.value.toUpperCase().includes(tag.trim().toUpperCase())) {
+        inp.value = (inp.value.trim() + tag).trim();
+      }
+      inp.focus();
+    });
+  });
+
+  document.querySelector("[data-preset-stock]")?.addEventListener("click", () => {
+    const sel = document.getElementById("indexMonitored");
+    const inp = document.getElementById("instrumentDetail");
+    sel.value = "STOCK";
+    if (!inp.value.trim()) inp.placeholder = "Type stock symbol/name e.g. NSE:SALASAR-EQ or RELIANCE";
+    inp.focus();
+  });
+
+
+  let activeDateFilter = "";
+  let pendingOnlyFilter = false;
+
+  function syncDateSelectOptions(rows) {
+    const sel = document.getElementById("filterDateSelect");
+    if (!sel) return;
+    const prev = sel.value || activeDateFilter;
+    const dates = Array.from(new Set((rows || []).map(r => r.trade_date).filter(Boolean))).sort().reverse();
+    sel.innerHTML = '<option value="">All Dates</option>';
+    dates.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d;
+      opt.textContent = d;
+      sel.appendChild(opt);
+    });
+    if (prev && dates.includes(prev)) {
+      sel.value = prev;
+    } else {
+      sel.value = "";
+    }
+  }
+
+  function applyRowFilters() {
+    const tbody = document.getElementById("tradeRowsBody");
+    const msgEl = document.getElementById("filterCountMsg");
+    if (!tbody) return;
+    const trs = Array.from(tbody.querySelectorAll("tr"));
+    let visible = 0;
+    trs.forEach(tr => {
+      const rDate = tr.getAttribute("data-trade-date") || "";
+      const isPending = tr.getAttribute("data-net-pending") === "1";
+      const matchDate = !activeDateFilter || rDate === activeDateFilter;
+      const matchPending = !pendingOnlyFilter || isPending;
+      const show = matchDate && matchPending;
+      tr.style.display = show ? "" : "none";
+      if (show) visible += 1;
+    });
+    if (msgEl) {
+      const parts = [];
+      if (activeDateFilter) parts.push(`Date: ${activeDateFilter}`);
+      if (pendingOnlyFilter) parts.push("Pending Contract Note");
+      msgEl.textContent = parts.length
+        ? `Showing ${visible} of ${trs.length} trade(s) (${parts.join(" + ")})`
+        : `Showing all ${trs.length} trade(s)`;
+    }
+  }
+
+  document.getElementById("filterDateInput")?.addEventListener("change", (e) => {
+    activeDateFilter = e.target.value || "";
+    const sel = document.getElementById("filterDateSelect");
+    if (sel) sel.value = activeDateFilter;
+    applyRowFilters();
+  });
+
+  document.getElementById("filterDateSelect")?.addEventListener("change", (e) => {
+    activeDateFilter = e.target.value || "";
+    const inp = document.getElementById("filterDateInput");
+    if (inp) inp.value = activeDateFilter;
+    applyRowFilters();
+  });
+
+  document.getElementById("showAllDatesBtn")?.addEventListener("click", () => {
+    activeDateFilter = "";
+    pendingOnlyFilter = false;
+    const inp = document.getElementById("filterDateInput");
+    const sel = document.getElementById("filterDateSelect");
+    if (inp) inp.value = "";
+    if (sel) sel.value = "";
+    applyRowFilters();
+  });
+
+  document.getElementById("filterPendingBtn")?.addEventListener("click", () => {
+    pendingOnlyFilter = !pendingOnlyFilter;
+    applyRowFilters();
+  });
+
+  updateLiveCalc();
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
