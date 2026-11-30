@@ -435,6 +435,64 @@
       font-size: 12px;
       color: #cbd5e1;
     }
+  
+    /* Colourful value loaders, skeleton shimmer & idempotency busy states */
+    @keyframes telSpinRing {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes telShimmerSweep {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .tel-val-spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      margin-left: 6px;
+      vertical-align: -2px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-top-color: #38bdf8;
+      border-right-color: #c084fc;
+      border-bottom-color: #22c55e;
+      border-left-color: #facc15;
+      animation: telSpinRing 0.75s linear infinite;
+    }
+    .tel-btn-spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      vertical-align: -2px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-top-color: #facc15;
+      border-right-color: #38bdf8;
+      border-bottom-color: #f472b6;
+      animation: telSpinRing 0.7s linear infinite;
+    }
+    .tel-val-skeleton {
+      background: linear-gradient(
+        90deg,
+        rgba(56, 189, 248, 0.12) 20%,
+        rgba(192, 132, 252, 0.28) 45%,
+        rgba(34, 197, 94, 0.22) 70%,
+        rgba(56, 189, 248, 0.12) 95%
+      ) !important;
+      background-size: 240% 100% !important;
+      animation: telShimmerSweep 1.3s linear infinite !important;
+      border-radius: 6px;
+    }
+    .btn.is-busy-locked {
+      opacity: 0.72;
+      cursor: wait;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tel-val-spinner, .tel-btn-spinner, .tel-val-skeleton {
+        animation: none !important;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -715,8 +773,55 @@
       hidePageLoader();
     }, 6000);
 
+    let _isTestingConn = false;
+
+    function setTelemetryValuesLoading(isLoading) {
+      const grid = document.getElementById("dualGaugeGrid");
+      if (grid) {
+        if (isLoading) grid.setAttribute("aria-busy", "true");
+        else grid.removeAttribute("aria-busy");
+      }
+      const targets = document.querySelectorAll(
+        "#dualGaugeGrid .spot-val, #dualGaugeGrid .ltp-val, #dualGaugeGrid .metric-val, #dualGaugeGrid .kpi-val, #dualGaugeGrid .val-box, #dualGaugeGrid [data-val], [data-alert-pill]"
+      );
+      targets.forEach((el) => {
+        if (!el) return;
+        if (isLoading) {
+          el.classList.add("tel-val-skeleton");
+          if (!el.querySelector(".tel-val-spinner")) {
+            const sp = document.createElement("span");
+            sp.className = "tel-val-spinner";
+            sp.setAttribute("aria-hidden", "true");
+            el.appendChild(sp);
+          }
+        } else {
+          el.classList.remove("tel-val-skeleton");
+          el.querySelectorAll(".tel-val-spinner").forEach((n) => n.remove());
+        }
+      });
+    }
+
+    function setActionButtonBusy(btn, busy, labelText) {
+      if (!btn) return;
+      if (busy) {
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.classList.add("is-busy-locked");
+        btn.setAttribute("aria-busy", "true");
+        btn.disabled = true;
+        btn.innerHTML = `<span class="tel-btn-spinner" aria-hidden="true"></span>${labelText || "Testing..."}`;
+      } else {
+        btn.classList.remove("is-busy-locked");
+        btn.removeAttribute("aria-busy");
+        btn.disabled = false;
+        if (btn.dataset.origHtml) {
+          btn.innerHTML = btn.dataset.origHtml;
+        }
+      }
+    }
+
     function renderAll(sig) {
       if (!sig) return;
+      setTelemetryValuesLoading(false);
       clearInterval(progTicker);
       hidePageLoader();
       const tAngle = Math.max(-90, Math.min(125, -90 + (sig.rawT / 100) * 180));
@@ -1172,7 +1277,22 @@
       if (e.key === "Escape") closeBigPopup();
     });
 
-    document.getElementById("testConnBtn")?.addEventListener("click", runConnectionTest);
+    document.getElementById("testConnBtn")?.addEventListener("click", async () => {
+      if (_isTestingConn) return;
+      _isTestingConn = true;
+      const btn = document.getElementById("testConnBtn");
+      setActionButtonBusy(btn, true, "Testing...");
+      setTelemetryValuesLoading(true);
+      try {
+        await runConnectionTest();
+      } finally {
+        _isTestingConn = false;
+        setActionButtonBusy(btn, false);
+        setTelemetryValuesLoading(false);
+      }
+    });
+    setTelemetryValuesLoading(true);
+
     document.getElementById("closeConnDiagBtn")?.addEventListener("click", () => {
       if (diagPanel) diagPanel.classList.remove("is-open");
     });
