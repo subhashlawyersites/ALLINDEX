@@ -970,7 +970,7 @@
       // 2. Flask /api/status reachability & JSON check
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 8000);
+        const timer = setTimeout(() => ctrl.abort(), 15000);
         const diagUrl = `${window.location.origin}/api/status?_diag=${Date.now()}`;
         const resp = await fetch(diagUrl, {
           cache: "no-store",

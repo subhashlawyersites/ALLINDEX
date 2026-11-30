@@ -558,24 +558,12 @@ def api_feed_active():
     return jsonify({"ok": True, "active_index": get_active_feed_index()})
 
 
-_API_STATUS_CACHE = {"ts": 0.0, "payload": None}
-_API_STATUS_TTL_SEC = 3.5
-
-_API_STATUS_CACHE = {"ts": 0.0, "payload": None}
+_API_STATUS_CACHE = {"ts": 0.0, "payload": None, "refreshing": False}
 _API_STATUS_TTL_SEC = 3.5
 
 
-@app.route("/api/status")
-def api_status():
+def _refresh_api_status_cache():
     import time
-    now_ts = time.monotonic()
-    cached = _API_STATUS_CACHE.get("payload")
-    if cached is not None and (now_ts - float(_API_STATUS_CACHE.get("ts") or 0.0)) < _API_STATUS_TTL_SEC:
-        resp = dict(cached)
-        resp["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
-        resp["cached"] = True
-        return jsonify(resp)
-
     try:
         states, sources, fyers_status = _build_all_states()
         payload = {
@@ -590,14 +578,40 @@ def api_status():
         }
         _API_STATUS_CACHE["ts"] = time.monotonic()
         _API_STATUS_CACHE["payload"] = payload
-        return jsonify(payload)
+    finally:
+        _API_STATUS_CACHE["refreshing"] = False
+
+
+@app.route("/api/status")
+def api_status():
+    import threading, time
+    now_ts = time.monotonic()
+    cached = _API_STATUS_CACHE.get("payload")
+    age = now_ts - float(_API_STATUS_CACHE.get("ts") or 0.0)
+
+    if cached is not None:
+        if age >= _API_STATUS_TTL_SEC and not _API_STATUS_CACHE.get("refreshing"):
+            _API_STATUS_CACHE["refreshing"] = True
+            threading.Thread(target=_refresh_api_status_cache, daemon=True).start()
+        resp = dict(cached)
+        resp["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
+        resp["cached"] = age < _API_STATUS_TTL_SEC
+        resp["stale_refreshing"] = bool(_API_STATUS_CACHE.get("refreshing"))
+        return jsonify(resp)
+
+    try:
+        _refresh_api_status_cache()
+        fresh = _API_STATUS_CACHE.get("payload")
+        if fresh is not None:
+            resp = dict(fresh)
+            resp["cached"] = False
+            return jsonify(resp)
+        return jsonify({
+            "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+            "indices": [],
+            "cached": False,
+        })
     except Exception as exc:
-        if cached is not None:
-            fallback = dict(cached)
-            fallback["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
-            fallback["cached"] = True
-            fallback["stale_warning"] = str(exc)
-            return jsonify(fallback)
         return jsonify({
             "error": str(exc),
             "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
