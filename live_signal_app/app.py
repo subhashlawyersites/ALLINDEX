@@ -116,6 +116,7 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
     intraday_candles = {}
 
     active_feed_key = get_active_feed_index()
+    _recent_events_40 = get_recent_events(40)
     for key in INDEX_CONFIGS:
         feed_on = (key == active_feed_key)
         df, src = fetch_latest_candles(key, allow_fyers=feed_on)
@@ -165,7 +166,7 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
                 and ev.get("type") == _ev_type
                 and ev.get("message") == _ev_msg
                 and str(ev.get("time", "")).startswith(str(st.get("session_date") or ""))
-                for ev in get_recent_events(40)
+                for ev in _recent_events_40
             )
             if not already_logged:
                 record_event(key, _ev_type, _ev_msg, "good", event_time=st.get("entry_time") or st.get("last_bar_time"), session_date=st.get("session_date"))
@@ -177,7 +178,7 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
                 and ev.get("type") == "TRADE_MONITOR_STARTED"
                 and f"entry={float(entry_p)}" in str(ev.get("message", ""))
                 and str(ev.get("time", "")).startswith(str(st.get("session_date") or ""))
-                for ev in get_recent_events(40)
+                for ev in _recent_events_40
             )
             if entry_p is not None and sl_p is not None and key not in get_active_trades() and not already_started:
                 start_monitored_trade(
@@ -218,7 +219,18 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
             direction=ref_dir,
         )
 
-    fyers_status = test_fyers_connection()
+    import time as _time
+    _now_f = _time.monotonic()
+    if not hasattr(_build_all_states, "_fyers_cache"):
+        _build_all_states._fyers_cache = {"ts": 0.0, "val": None}
+    if _build_all_states._fyers_cache["val"] is not None and (_now_f - _build_all_states._fyers_cache["ts"]) < 15.0:
+        fyers_status = _build_all_states._fyers_cache["val"]
+    else:
+        try:
+            fyers_status = test_fyers_connection()
+            _build_all_states._fyers_cache = {"ts": _time.monotonic(), "val": fyers_status}
+        except Exception as _f_exc:
+            fyers_status = _build_all_states._fyers_cache["val"] or {"connected": False, "message": str(_f_exc)}
     return states, sources, fyers_status
 
 
