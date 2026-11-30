@@ -808,6 +808,71 @@ def api_signal_diagnostics():
 
 
 
+@app.route("/real-pnl", methods=["GET"])
+def real_pnl_page():
+    from real_trade_pnl import build_pnl_summary, list_trades
+    return render_template(
+        "real_trade_pnl.html",
+        rows=list_trades(),
+        summary=build_pnl_summary(),
+        today_ist=datetime.now(IST).strftime("%Y-%m-%d"),
+    )
+
+
+@app.route("/api/real-pnl", methods=["GET", "POST"])
+def api_real_pnl():
+    from real_trade_pnl import add_or_update_trade, build_pnl_summary, list_trades
+    if request.method == "GET":
+        return jsonify({
+            "ok": True,
+            "rows": list_trades(),
+            "summary": build_pnl_summary(),
+        })
+
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    row_id_raw = data.get("id")
+    row_id = int(row_id_raw) if row_id_raw not in (None, "", "null") else None
+
+    net_raw = data.get("net_pnl")
+    net_val = None if net_raw in (None, "", "null") else float(net_raw)
+
+    target_raw = data.get("target_100_hit", False)
+    if isinstance(target_raw, str):
+        target_hit = target_raw.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        target_hit = bool(target_raw)
+
+    entry = {
+        "trade_date": data.get("trade_date") or datetime.now(IST).strftime("%Y-%m-%d"),
+        "index_monitored": data.get("index_monitored") or "NIFTY50",
+        "instrument_detail": data.get("instrument_detail") or "",
+        "lots_purchased": float(data.get("lots_purchased") or 1),
+        "exit_pct": data.get("exit_pct"),
+        "target_100_hit": target_hit,
+        "mtm_pnl": float(data.get("mtm_pnl") or 0.0),
+        "net_pnl": net_val,
+        "notes": data.get("notes") or "",
+    }
+    saved = add_or_update_trade(entry, row_id=row_id)
+    return jsonify({
+        "ok": True,
+        "row": saved,
+        "rows": list_trades(),
+        "summary": build_pnl_summary(),
+    })
+
+
+@app.route("/api/real-pnl/<int:row_id>", methods=["DELETE"])
+def api_real_pnl_delete(row_id: int):
+    from real_trade_pnl import build_pnl_summary, delete_trade, list_trades
+    ok = delete_trade(row_id)
+    return jsonify({
+        "ok": ok,
+        "rows": list_trades(),
+        "summary": build_pnl_summary(),
+    }), (200 if ok else 404)
+
+
 @app.route("/telemetry", methods=["GET"])
 def telemetry_gauge_page():
     return render_template("telemetry_gauge.html")

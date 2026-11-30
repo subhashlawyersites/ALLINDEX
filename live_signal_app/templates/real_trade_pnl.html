@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Real Trade Daily P/L &amp; Tirumala 20% Offering</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0e1626;
+      --panel-2: #131f36;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #facc15;
+      --green: #22c55e;
+      --red: #ef4444;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 18px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px;
+    }
+    .topbar h1 { margin: 0; font-size: 1.25rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    .btn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 9px; cursor: pointer; font-weight: 600; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #7c3aed); border-color: transparent; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .kpi .lbl { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 6px; }
+    .gold-txt { color: var(--gold); }
+    .green-txt { color: var(--green); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .card h2 { margin: 0 0 14px 0; font-size: 1.05rem; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 0.84rem; color: var(--muted); }
+    input, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 10px; font-size: 0.92rem;
+    }
+    .chk-row { display: flex; align-items: center; gap: 8px; padding-top: 22px; color: var(--text); font-size: 0.88rem; }
+    .calc-strip {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
+      display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.9rem;
+    }
+    .actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; }
+    .tbl-wrap { overflow-x: auto; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .badge-warn { background: rgba(250, 204, 21, 0.16); color: #fde047; }
+    @keyframes spinRing { to { transform: rotate(360deg); } }
+    .spin {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2); border-top-color: #38bdf8; border-right-color: #c084fc;
+      animation: spinRing 0.75s linear infinite; display: inline-block;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>Real Trade Daily P/L &amp; Tirumala 20% Offering</h1>
+      <div class="sub">Enter trades at session close; add next-day contract note Net P/L to auto-calculate Charges (MTM &minus; Net P/L) &amp; Shri Lord Balaji 20% offering.</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn" href="/">Dashboard</a>
+      <a class="btn" href="/telemetry">Telemetry</a>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpiGrid">
+    <div class="kpi"><div class="lbl">Total MTM P/L</div><div class="val" id="kpiMtm">0.00</div></div>
+    <div class="kpi"><div class="lbl">Settled Net P/L</div><div class="val green-txt" id="kpiNet">0.00</div></div>
+    <div class="kpi"><div class="lbl">Auto Charges (MTM &minus; Net)</div><div class="val" id="kpiCharges">0.00</div></div>
+    <div class="kpi"><div class="lbl">Pending Contract Notes</div><div class="val badge-warn" style="background:none;padding-left:0;" id="kpiPending">0</div></div>
+    <div class="kpi"><div class="lbl">Lord Balaji 20% Offering</div><div class="val gold-txt" id="kpiOffering">0.00</div></div>
+  </div>
+
+  <div class="card">
+    <h2 id="formTitle">Log Real Trade Entry</h2>
+    <form id="pnlForm">
+      <input type="hidden" id="rowId" name="id" value="" />
+      <div class="form-grid">
+        <label>
+          Trade Date
+          <input type="date" id="tradeDate" name="trade_date" value="{{ today_ist }}" required />
+        </label>
+        <label>
+          Index Monitored
+          <select id="indexMonitored" name="index_monitored">
+            <option value="NIFTY50">NIFTY50</option>
+            <option value="BANKNIFTY">BANKNIFTY</option>
+            <option value="SENSEX">SENSEX</option>
+            <option value="FINNIFTY">FINNIFTY</option>
+            <option value="MIDCPNIFTY">MIDCPNIFTY</option>
+            <option value="STOCK">STOCK (Manual)</option>
+          </select>
+        </label>
+        <label>
+          Option (CALL / PUT) or Stock Name
+          <input type="text" id="instrumentDetail" name="instrument_detail" placeholder="e.g. 26000 CE (CALL), 63500 PE (PUT), RELIANCE" required />
+        </label>
+        <label>
+          Lots / Qty Purchased
+          <input type="number" step="0.01" min="0" id="lotsPurchased" name="lots_purchased" value="1" required />
+        </label>
+        <label>
+          Exit at (%)
+          <input type="number" step="0.01" id="exitPct" name="exit_pct" placeholder="e.g. 25 or -15" />
+        </label>
+        <label>
+          Earned Profit / Loss (MTM)
+          <input type="number" step="0.01" id="mtmPnl" name="mtm_pnl" value="0" required />
+        </label>
+        <label>
+          Net P/L (Next-Day Contract Note)
+          <input type="number" step="0.01" id="netPnl" name="net_pnl" placeholder="Leave blank if pending" />
+        </label>
+        <div class="chk-row">
+          <input type="checkbox" id="target100Hit" name="target_100_hit" />
+          <label for="target100Hit" style="flex-direction:row;margin:0;color:var(--text);">100% Target Hit</label>
+        </div>
+        <label style="grid-column: span 2;">
+          Notes (Optional)
+          <input type="text" id="notes" name="notes" placeholder="Order remarks, contract note reference, etc." />
+        </label>
+      </div>
+
+      <div class="calc-strip">
+        <div><strong>Auto Charges (MTM &minus; Net):</strong> <span id="liveCharges">Pending Net P/L</span></div>
+        <div><strong>Lord Balaji 20% Offering:</strong> <span class="gold-txt" id="liveOffering">0.00</span> <span id="liveOfferingTag" class="sub"></span></div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary" id="saveBtn"><span id="saveSpinner" style="display:none;" class="spin"></span><span id="saveBtnText">Save Trade Entry</span></button>
+        <button type="button" class="btn" id="clearFormBtn">Clear / New Entry</button>
+        <span class="sub" id="statusMsg"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Cumulative MTM vs. Settled Net P/L</h2>
+      <canvas id="pnlCurveChart" height="190"></canvas>
+    </div>
+    <div class="card">
+      <h2>Daily Charges &amp; Lord Balaji 20% Offering</h2>
+      <canvas id="offeringChart" height="190"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Date-Wise Real Trade Log</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Index</th>
+            <th>Option / Stock</th>
+            <th>Lots</th>
+            <th>Exit %</th>
+            <th>100% Tgt</th>
+            <th>MTM P/L</th>
+            <th>Net P/L</th>
+            <th>Charges</th>
+            <th>20% Offering</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tradeRowsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  let currentRows = [];
+  let curveChart = null;
+  let offeringChart = null;
+
+  function fmt(v) {
+    if (v === null || v === undefined || v === "") return "?";
+    const n = Number(v);
+    return Number.isFinite(n) ? n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "?";
+  }
+
+  function updateLiveCalc() {
+    const mtm = Number(document.getElementById("mtmPnl").value || 0);
+    const netRaw = document.getElementById("netPnl").value;
+    const hasNet = netRaw !== "" && netRaw !== null && Number.isFinite(Number(netRaw));
+    const net = hasNet ? Number(netRaw) : null;
+
+    const chargesEl = document.getElementById("liveCharges");
+    const offeringEl = document.getElementById("liveOffering");
+    const tagEl = document.getElementById("liveOfferingTag");
+
+    if (hasNet) {
+      const chg = Number((mtm - net).toFixed(2));
+      chargesEl.textContent = fmt(chg);
+      const off = net > 0 ? Number((net * 0.20).toFixed(2)) : 0;
+      offeringEl.textContent = fmt(off);
+      tagEl.textContent = net > 0 ? "(20% of Settled Net P/L)" : "(No offering on non-positive Net P/L)";
+    } else {
+      chargesEl.textContent = "Pending Contract Note";
+      const prov = mtm > 0 ? Number((mtm * 0.20).toFixed(2)) : 0;
+      offeringEl.textContent = fmt(prov);
+      tagEl.textContent = mtm > 0 ? "(Provisional 20% of MTM until Net P/L added)" : "(No offering on non-positive MTM)";
+    }
+  }
+
+  function renderCharts(series) {
+    const labels = (series || []).map(s => s.date);
+    const cumMtm = (series || []).map(s => s.cum_mtm);
+    const cumNet = (series || []).map(s => s.cum_net);
+    const dailyChg = (series || []).map(s => s.daily_charges);
+    const cumOff = (series || []).map(s => s.cum_offering);
+
+    const ctx1 = document.getElementById("pnlCurveChart").getContext("2d");
+    if (curveChart) curveChart.destroy();
+    curveChart = new Chart(ctx1, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "Cumulative MTM", data: cumMtm, borderColor: "#38bdf8", tension: 0.25 },
+          { label: "Cumulative Settled Net", data: cumNet, borderColor: "#22c55e", tension: 0.25 }
+        ]
+      },
+      options: { responsive: true, plugins: { legend: { labels: { color: "#e2e8f0" } } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } } }
+    });
+
+    const ctx2 = document.getElementById("offeringChart").getContext("2d");
+    if (offeringChart) offeringChart.destroy();
+    offeringChart = new Chart(ctx2, {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          { label: "Daily Charges", data: dailyChg, backgroundColor: "rgba(239, 68, 68, 0.65)" },
+          { label: "Cumulative 20% Offering", data: cumOff, backgroundColor: "rgba(250, 204, 21, 0.75)" }
+        ]
+      },
+      options: { responsive: true, plugins: { legend: { labels: { color: "#e2e8f0" } } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } } }
+    });
+  }
+
+  function renderTableAndSummary(rows, summary) {
+    currentRows = rows || [];
+    document.getElementById("kpiMtm").textContent = fmt(summary.total_mtm);
+    document.getElementById("kpiNet").textContent = fmt(summary.total_net_settled);
+    document.getElementById("kpiCharges").textContent = fmt(summary.total_charges);
+    document.getElementById("kpiPending").textContent = String(summary.pending_net_count || 0);
+    document.getElementById("kpiOffering").textContent = fmt(summary.offering_total);
+
+    const tbody = document.getElementById("tradeRowsBody");
+    tbody.innerHTML = "";
+    currentRows.forEach(r => {
+      const tr = document.createElement("tr");
+      const chgDisplay = r.net_pnl === null || r.net_pnl === undefined
+        ? '<span class="badge badge-warn">Pending</span>'
+        : fmt(r.charges);
+      const offTag = r.offering_is_provisional ? ' <span class="badge badge-warn">Prov</span>' : "";
+      tr.innerHTML = `
+        <td>${r.trade_date || ""}</td>
+        <td>${r.index_monitored || ""}</td>
+        <td>${r.instrument_detail || ""}</td>
+        <td>${r.lots_purchased ?? ""}</td>
+        <td>${r.exit_pct !== null && r.exit_pct !== undefined ? r.exit_pct + "%" : "?"}</td>
+        <td>${r.target_100_hit ? '<span class="badge badge-ok">YES</span>' : "No"}</td>
+        <td>${fmt(r.mtm_pnl)}</td>
+        <td>${r.net_pnl !== null && r.net_pnl !== undefined ? fmt(r.net_pnl) : '<span class="badge badge-warn">Next Day</span>'}</td>
+        <td>${chgDisplay}</td>
+        <td class="gold-txt">${fmt(r.balaji_offering_20)}${offTag}</td>
+        <td>
+          <button type="button" class="btn" data-edit="${r.id}">Edit / Net P/L</button>
+          <button type="button" class="btn" data-del="${r.id}">Delete</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("[data-edit]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.getAttribute("data-edit"));
+        const row = currentRows.find(x => Number(x.id) === id);
+        if (!row) return;
+        document.getElementById("rowId").value = row.id;
+        document.getElementById("tradeDate").value = row.trade_date || "";
+        document.getElementById("indexMonitored").value = row.index_monitored || "NIFTY50";
+        document.getElementById("instrumentDetail").value = row.instrument_detail || "";
+        document.getElementById("lotsPurchased").value = row.lots_purchased ?? 1;
+        document.getElementById("exitPct").value = row.exit_pct ?? "";
+        document.getElementById("mtmPnl").value = row.mtm_pnl ?? 0;
+        document.getElementById("netPnl").value = row.net_pnl ?? "";
+        document.getElementById("target100Hit").checked = Boolean(row.target_100_hit);
+        document.getElementById("notes").value = row.notes || "";
+        document.getElementById("formTitle").textContent = `Edit Trade #${row.id} (Update Contract Note Net P/L)`;
+        document.getElementById("saveBtnText").textContent = "Update Trade Entry";
+        updateLiveCalc();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    tbody.querySelectorAll("[data-del]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-del"));
+        const resp = await fetch(`/api/real-pnl/${id}`, { method: "DELETE" });
+        const data = await resp.json();
+        if (data.ok) {
+          renderTableAndSummary(data.rows, data.summary);
+          renderCharts(data.summary.series);
+        }
+      });
+    });
+
+    renderCharts(summary.series || []);
+  }
+
+  function resetForm() {
+    document.getElementById("rowId").value = "";
+    document.getElementById("formTitle").textContent = "Log Real Trade Entry";
+    document.getElementById("saveBtnText").textContent = "Save Trade Entry";
+    document.getElementById("instrumentDetail").value = "";
+    document.getElementById("lotsPurchased").value = "1";
+    document.getElementById("exitPct").value = "";
+    document.getElementById("mtmPnl").value = "0";
+    document.getElementById("netPnl").value = "";
+    document.getElementById("target100Hit").checked = false;
+    document.getElementById("notes").value = "";
+    updateLiveCalc();
+  }
+
+  ["mtmPnl", "netPnl"].forEach(id => {
+    document.getElementById(id).addEventListener("input", updateLiveCalc);
+  });
+  document.getElementById("clearFormBtn").addEventListener("click", resetForm);
+
+  let busySave = false;
+  document.getElementById("pnlForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (busySave) return;
+    busySave = true;
+    const saveBtn = document.getElementById("saveBtn");
+    const sp = document.getElementById("saveSpinner");
+    saveBtn.disabled = true;
+    sp.style.display = "inline-block";
+    document.getElementById("statusMsg").textContent = "Saving trade...";
+
+    const payload = {
+      id: document.getElementById("rowId").value || null,
+      trade_date: document.getElementById("tradeDate").value,
+      index_monitored: document.getElementById("indexMonitored").value,
+      instrument_detail: document.getElementById("instrumentDetail").value,
+      lots_purchased: document.getElementById("lotsPurchased").value,
+      exit_pct: document.getElementById("exitPct").value,
+      mtm_pnl: document.getElementById("mtmPnl").value,
+      net_pnl: document.getElementById("netPnl").value,
+      target_100_hit: document.getElementById("target100Hit").checked,
+      notes: document.getElementById("notes").value
+    };
+
+    try {
+      const resp = await fetch("/api/real-pnl", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        renderTableAndSummary(data.rows, data.summary);
+        resetForm();
+        document.getElementById("statusMsg").textContent = "Saved.";
+      } else {
+        document.getElementById("statusMsg").textContent = data.error || "Save failed.";
+      }
+    } finally {
+      busySave = false;
+      saveBtn.disabled = false;
+      sp.style.display = "none";
+    }
+  });
+
+  updateLiveCalc();
+  renderTableAndSummary({{ rows | tojson }}, {{ summary | tojson }});
+})();
+</script>
+</body>
+</html>
