@@ -314,6 +314,53 @@
     applyRowFilters();
   });
 
+
+  let busyUpload = false;
+  const uploadBtnEl = document.getElementById("uploadCsvBtn");
+  if (uploadBtnEl) {
+    uploadBtnEl.addEventListener("click", async () => {
+      if (busyUpload) return;
+      const inp = document.getElementById("csvFileInput");
+      const statusEl = document.getElementById("uploadStatusMsg");
+      if (!inp || !inp.files || !inp.files.length) {
+        if (statusEl) statusEl.textContent = "Please choose a FYERS CSV file first.";
+        return;
+      }
+      busyUpload = true;
+      uploadBtnEl.disabled = true;
+      if (statusEl) statusEl.textContent = "Uploading & deduplicating CSV...";
+      try {
+        const fd = new FormData();
+        fd.append("file", inp.files[0]);
+        const tdEl = document.getElementById("tradeDate");
+        fd.append("trade_date", (tdEl && tdEl.value) ? tdEl.value : "");
+        const resp = await fetch("/api/real-pnl/upload", { method: "POST", body: fd });
+        const rawText = await resp.text();
+        let data = null;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_err) {
+          if (statusEl) statusEl.textContent = `Server returned HTTP ${resp.status} (check if latest commit is deployed on Render).`;
+          return;
+        }
+        if (resp.ok && data && data.ok) {
+          renderTableAndSummary(data.rows || [], data.summary || {});
+          if (statusEl) {
+            statusEl.textContent = `Imported ${data.imported ?? 0} new row(s), skipped ${data.skipped_duplicates ?? 0} duplicate(s).`;
+          }
+          inp.value = "";
+        } else if (statusEl) {
+          statusEl.textContent = (data && data.error) ? data.error : `Import failed (HTTP ${resp.status}).`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Network error: ${err && err.message ? err.message : err}`;
+      } finally {
+        busyUpload = false;
+        uploadBtnEl.disabled = false;
+      }
+    });
+  }
+
   updateLiveCalc();
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
