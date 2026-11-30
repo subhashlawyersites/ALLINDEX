@@ -546,19 +546,88 @@ def api_feed_active():
     return jsonify({"ok": True, "active_index": get_active_feed_index()})
 
 
-@app.route("/api/status")
+_API_STATUS_CACHE = {"ts": 0.0, "payload": None}
+_API_STATUS_TTL_SEC = 3.5
+
+_API_STATUS_CACHE = {"ts": 0.0, "payload": None}
+_API_STATUS_TTL_SEC = 3.5
+
+
 @app.route("/api/status")
 def api_status():
-    states, sources, fyers_status = _build_all_states()
-    return jsonify({
-        "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
-        "fyers": fyers_status,
-        "active_feed_index": get_active_feed_index(),
-        "rules": COMMON_RULES,
-        "sources": sources,
-        "events": get_recent_events(15),
-        "indices": states,
-    })
+    import time
+    now_ts = time.monotonic()
+    cached = _API_STATUS_CACHE.get("payload")
+    if cached is not None and (now_ts - float(_API_STATUS_CACHE.get("ts") or 0.0)) < _API_STATUS_TTL_SEC:
+        resp = dict(cached)
+        resp["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
+        resp["cached"] = True
+        return jsonify(resp)
+
+    try:
+        states, sources, fyers_status = _build_all_states()
+        payload = {
+            "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+            "fyers": fyers_status,
+            "active_feed_index": get_active_feed_index(),
+            "rules": COMMON_RULES,
+            "sources": sources,
+            "events": get_recent_events(15),
+            "indices": states,
+            "cached": False,
+        }
+        _API_STATUS_CACHE["ts"] = time.monotonic()
+        _API_STATUS_CACHE["payload"] = payload
+        return jsonify(payload)
+    except Exception as exc:
+        if cached is not None:
+            fallback = dict(cached)
+            fallback["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
+            fallback["cached"] = True
+            fallback["stale_warning"] = str(exc)
+            return jsonify(fallback)
+        return jsonify({
+            "error": str(exc),
+            "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+            "indices": [],
+        }), 500
+def api_status():
+    import time
+    now_ts = time.monotonic()
+    cached = _API_STATUS_CACHE.get("payload")
+    if cached is not None and (now_ts - float(_API_STATUS_CACHE.get("ts") or 0.0)) < _API_STATUS_TTL_SEC:
+        resp = dict(cached)
+        resp["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
+        resp["cached"] = True
+        return jsonify(resp)
+
+    try:
+        states, sources, fyers_status = _build_all_states()
+        payload = {
+            "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+            "fyers": fyers_status,
+            "active_feed_index": get_active_feed_index(),
+            "rules": COMMON_RULES,
+            "sources": sources,
+            "events": get_recent_events(15),
+            "indices": states,
+            "cached": False,
+        }
+        _API_STATUS_CACHE["ts"] = time.monotonic()
+        _API_STATUS_CACHE["payload"] = payload
+        return jsonify(payload)
+    except Exception as exc:
+        if cached is not None:
+            fallback = dict(cached)
+            fallback["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
+            fallback["cached"] = True
+            fallback["stale_warning"] = str(exc)
+            return jsonify(fallback)
+        return jsonify({
+            "error": str(exc),
+            "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+            "indices": [],
+        }), 500
 
 
 
