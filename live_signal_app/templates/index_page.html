@@ -3956,14 +3956,14 @@
   background: rgba(30,41,59,.75); font-size: 12.5px; line-height: 1.5;
 }
 </style>
-<button id="sigDiagBtn" type="button" title="Test Fyers Auth, Live Feed, Supabase & Signal Engine">?? Signal Check</button>
+<button id="sigDiagBtn" type="button" title="Test Fyers Auth, Live Feed, Supabase & Signal Engine">&#128225; Signal Check</button>
 <div id="sigDiagBackdrop" role="dialog" aria-modal="true" aria-labelledby="sigDiagTitle">
   <div id="sigDiagModal">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong id="sigDiagTitle" style="font-size:15px;">?? Live Signal & Connection Report</strong>
+      <strong id="sigDiagTitle" style="font-size:15px;">&#128225; Live Signal &amp; Connection Report</strong>
       <button id="sigDiagClose" type="button" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;">?</button>
     </div>
-    <div id="sigDiagBody"><div class="sig-diag-row">? Running diagnostics...</div></div>
+    <div id="sigDiagBody"><div class="sig-diag-row">&#9203; Running diagnostics...</div></div>
   </div>
 </div>
 <script>
@@ -4000,7 +4000,7 @@
 
   function runCheck() {
     backdrop.classList.add("open");
-    bodyEl.innerHTML = '<div class="sig-diag-row">? Checking Fyers auth, feed, Supabase & signal engine...</div>';
+    bodyEl.innerHTML = '<div class="sig-diag-row">&#9203; Checking Fyers auth, feed, Supabase &amp; signal engine...</div>';
     fetch("/api/signal-diagnostics", { cache: "no-store" })
       .then(function(r) { return r.json(); })
       .then(renderReport)
@@ -4010,6 +4010,46 @@
   }
 
   btn.addEventListener("click", runCheck);
+
+(function mountSigDiagInNavbar() {
+  var diagBtn = document.getElementById("sigDiagBtn");
+  if (!diagBtn) return;
+  diagBtn.style.position = "static";
+  diagBtn.style.right = "auto";
+  diagBtn.style.bottom = "auto";
+  diagBtn.style.boxShadow = "none";
+  diagBtn.style.padding = "6px 11px";
+  diagBtn.style.borderRadius = "8px";
+  diagBtn.style.fontSize = "12.5px";
+  diagBtn.style.marginLeft = "6px";
+  diagBtn.style.whiteSpace = "nowrap";
+
+  function placeBtn() {
+    var nodes = Array.prototype.slice.call(document.querySelectorAll("a, button"));
+    var authEl = nodes.find(function(el) {
+      if (el === diagBtn) return false;
+      var txt = (el.textContent || "").trim().toLowerCase();
+      var href = (el.getAttribute && el.getAttribute("href")) || "";
+      return txt.indexOf("fyers auth") !== -1 || txt === "auth" || href.indexOf("/auth") !== -1;
+    });
+    if (authEl && authEl.parentNode) {
+      authEl.parentNode.insertBefore(diagBtn, authEl.nextSibling);
+      return;
+    }
+    var navWrap = document.querySelector(".nav-groups-wrap, header nav, nav, header");
+    if (navWrap) {
+      navWrap.appendChild(diagBtn);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", placeBtn);
+  } else {
+    placeBtn();
+  }
+  setTimeout(placeBtn, 400);
+})();
+
   closeBtn.addEventListener("click", function() { backdrop.classList.remove("open"); });
   backdrop.addEventListener("click", function(e) { if (e.target === backdrop) backdrop.classList.remove("open"); });
 })();
