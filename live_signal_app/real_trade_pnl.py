@@ -15,6 +15,24 @@ DATA_DIR = BASE_DIR / "data"
 DATA_FILE = DATA_DIR / "real_trade_daily_pnl.json"
 
 
+def _load_dotenv_if_needed() -> None:
+    for env_path in (DATA_DIR.parent / ".env", Path(__file__).resolve().parent / ".env"):
+        if not env_path.exists():
+            continue
+        try:
+            for raw_line in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = val
+        except Exception:
+            continue
+
+
 def _now_ist_iso() -> str:
     return datetime.now(IST).isoformat(timespec="seconds")
 
@@ -23,10 +41,169 @@ def today_ist_str() -> str:
     return datetime.now(IST).strftime("%Y-%m-%d")
 
 
+
+def _db_url() -> str:
+    _load_dotenv_if_needed()
+    return (
+        os.environ.get("DATABASE_URL")
+        or os.environ.get("SUPABASE_DB_URL")
+        or ""
+    ).strip()
+
+
+def _derive_supabase_url_from_db() -> str:
+    db_u = _db_url()
+    m = re.search(r"@db\.([a-z0-9-]+)\.supabase\.co", db_u, re.IGNORECASE)
+    if m:
+        return f"https://{m.group(1)}.supabase.co"
+    m_pool = re.search(r"postgres(?:ql)?://postgres\.([a-z0-9-]+):", db_u, re.IGNORECASE)
+    if m_pool:
+        return f"https://{m_pool.group(1)}.supabase.co"
+    return ""
+
+
+def _pg_connect():
+    db_u = _db_url()
+    if not db_u:
+        return None, "DATABASE_URL not set"
+    for mod_name in ("psycopg", "psycopg2"):
+        try:
+            mod = __import__(mod_name)
+            conn = mod.connect(db_u, connect_timeout=8)
+            return conn, None
+        except Exception as exc:
+            last_err = str(exc)
+    return None, last_err if "last_err" in locals() else "No postgres driver installed"
+
+
+def _ensure_pg_table(conn) -> None:
+    sql = """
+    create table if not exists public.real_trade_daily_pnl (
+      id bigint primary key,
+      trade_date text not null,
+      index_monitored text not null default 'NIFTY50',
+      instrument_detail text not null default '',
+      lots_purchased numeric not null default 1,
+      exit_pct numeric null,
+      target_100_hit boolean not null default false,
+      mtm_pnl numeric not null default 0,
+      net_pnl numeric null,
+      charges numeric null,
+      balaji_offering_20 numeric not null default 0,
+      dedup_key text null,
+      notes text not null default '',
+      updated_at text null
+    );
+    alter table public.real_trade_daily_pnl add column if not exists dedup_key text null;
+    alter table public.real_trade_daily_pnl add column if not exists updated_at text null;
+    """
+    with conn.cursor() as cur:
+        cur.execute(sql)
+    conn.commit()
+
+
+def _pg_fetch_rows() -> tuple[list[dict], str | None]:
+    conn, err = _pg_connect()
+    if err or conn is None:
+        return [], err
+    try:
+        _ensure_pg_table(conn)
+        with conn.cursor() as cur:
+            cur.execute("""
+                select id, trade_date, index_monitored, instrument_detail, lots_purchased,
+                       exit_pct, target_100_hit, mtm_pnl, net_pnl, charges,
+                       balaji_offering_20, dedup_key, notes, updated_at
+                from public.real_trade_daily_pnl
+                order by trade_date desc, id desc
+            """)
+            cols = [d[0] for d in cur.description]
+            out = []
+            for idx, rec in enumerate(cur.fetchall() or []):
+                raw = dict(zip(cols, rec))
+                out.append(_normalize_row(raw, fallback_id=idx + 1))
+            return out, None
+    except Exception as exc:
+        return [], str(exc)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _pg_upsert_row(row: dict) -> tuple[bool, str | None]:
+    conn, err = _pg_connect()
+    if err or conn is None:
+        return False, err
+    try:
+        _ensure_pg_table(conn)
+        sql = """
+        insert into public.real_trade_daily_pnl (
+          id, trade_date, index_monitored, instrument_detail, lots_purchased,
+          exit_pct, target_100_hit, mtm_pnl, net_pnl, charges,
+          balaji_offering_20, dedup_key, notes, updated_at
+        ) values (
+          %s, %s, %s, %s, %s,
+          %s, %s, %s, %s, %s,
+          %s, %s, %s, %s
+        )
+        on conflict (id) do update set
+          trade_date = excluded.trade_date,
+          index_monitored = excluded.index_monitored,
+          instrument_detail = excluded.instrument_detail,
+          lots_purchased = excluded.lots_purchased,
+          exit_pct = excluded.exit_pct,
+          target_100_hit = excluded.target_100_hit,
+          mtm_pnl = excluded.mtm_pnl,
+          net_pnl = excluded.net_pnl,
+          charges = excluded.charges,
+          balaji_offering_20 = excluded.balaji_offering_20,
+          dedup_key = coalesce(excluded.dedup_key, public.real_trade_daily_pnl.dedup_key),
+          notes = excluded.notes,
+          updated_at = excluded.updated_at
+        """
+        params = (
+            row["id"], row["trade_date"], row["index_monitored"], row["instrument_detail"], row["lots_purchased"],
+            row["exit_pct"], row["target_100_hit"], row["mtm_pnl"], row["net_pnl"], row["charges"],
+            row["balaji_offering_20"], row.get("dedup_key"), row["notes"], row["updated_at"],
+        )
+        with conn.cursor() as cur:
+            cur.execute(sql, params)
+        conn.commit()
+        return True, None
+    except Exception as exc:
+        return False, str(exc)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _pg_delete_row(trade_id: int) -> tuple[bool, str | None]:
+    conn, err = _pg_connect()
+    if err or conn is None:
+        return False, err
+    try:
+        _ensure_pg_table(conn)
+        with conn.cursor() as cur:
+            cur.execute("delete from public.real_trade_daily_pnl where id = %s", (int(trade_id),))
+        conn.commit()
+        return True, None
+    except Exception as exc:
+        return False, str(exc)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 def _supabase_config() -> tuple[str, str]:
     url = (
         os.environ.get("SUPABASE_URL")
         or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
+        or _derive_supabase_url_from_db()
         or ""
     ).strip().rstrip("/")
     key = (
@@ -130,6 +307,9 @@ def _write_local_store(store: dict) -> None:
 
 
 def _fetch_supabase_rows() -> tuple[list[dict], str | None]:
+    pg_rows, pg_err = _pg_fetch_rows()
+    if not pg_err:
+        return pg_rows, None
     data, err = _sb_request("GET", "real_trade_daily_pnl?select=*&order=id.desc")
     if err or not isinstance(data, list):
         return [], err
@@ -138,6 +318,9 @@ def _fetch_supabase_rows() -> tuple[list[dict], str | None]:
 
 
 def _upsert_supabase_row(row: dict) -> tuple[bool, str | None]:
+    pg_ok, pg_err = _pg_upsert_row(row)
+    if pg_ok:
+        return True, None
     payload = {
         "id": row["id"],
         "trade_date": row["trade_date"],
@@ -168,6 +351,9 @@ def _upsert_supabase_row(row: dict) -> tuple[bool, str | None]:
 
 
 def _delete_supabase_row(trade_id: int) -> tuple[bool, str | None]:
+    pg_ok, pg_err = _pg_delete_row(trade_id)
+    if pg_ok:
+        return True, None
     _, err = _sb_request("DELETE", f"real_trade_daily_pnl?id=eq.{int(trade_id)}", prefer="return=minimal")
     return (err is None), err
 
@@ -386,6 +572,42 @@ def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) 
         "rows": rows,
         "summary": summary,
     }
+
+
+
+
+def sync_with_supabase() -> dict:
+    store = _read_local_store()
+    local_rows = [_normalize_row(r, fallback_id=i + 1) for i, r in enumerate(store.get("trades") or [])]
+    deleted_set = {int(x) for x in (store.get("deleted_ids") or []) if str(x).isdigit()}
+
+    for tid in list(deleted_set):
+        _delete_supabase_row(tid)
+
+    sb_rows, sb_err = _fetch_supabase_rows()
+    if sb_err:
+        return {"ok": False, "error": sb_err, "count": len(local_rows)}
+
+    merged_by_id: dict[int, dict] = {}
+    for r in sb_rows:
+        rid = int(r["id"])
+        if rid not in deleted_set:
+            merged_by_id[rid] = r
+
+    for r in local_rows:
+        rid = int(r["id"])
+        if rid in deleted_set:
+            continue
+        existing = merged_by_id.get(rid)
+        if not existing or str(r.get("updated_at") or "") >= str(existing.get("updated_at") or ""):
+            merged_by_id[rid] = r
+            _upsert_supabase_row(r)
+
+    final_rows = sorted(merged_by_id.values(), key=lambda r: (r["trade_date"], r["id"]), reverse=True)
+    store["trades"] = final_rows
+    store["deleted_ids"] = sorted(deleted_set)
+    _write_local_store(store)
+    return {"ok": True, "error": None, "count": len(final_rows)}
 
 
 def build_pnl_summary(rows: list[dict] | None = None) -> dict:
