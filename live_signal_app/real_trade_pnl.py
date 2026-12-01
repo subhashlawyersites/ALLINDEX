@@ -358,6 +358,39 @@ def _delete_supabase_row(trade_id: int) -> tuple[bool, str | None]:
     return (err is None), err
 
 
+def _trade_fingerprint(row: dict) -> str:
+    dk = str(row.get("dedup_key") or "").strip()
+    if dk:
+        return f"DK:{dk}"
+    parts = [
+        str(row.get("trade_date") or "")[:10].strip(),
+        str(row.get("index_monitored") or "").strip().upper(),
+        " ".join(str(row.get("instrument_detail") or "").strip().upper().split()),
+        str(row.get("lots_purchased") if row.get("lots_purchased") is not None else ""),
+        f"{float(row.get('mtm_pnl') or 0.0):.2f}",
+        f"{float(row.get('net_pnl')):.2f}" if row.get("net_pnl") not in (None, "", "None") else "NONE",
+    ]
+    return "SIG:" + "|".join(parts)
+
+
+def _dedupe_rows(rows: list[dict]) -> tuple[list[dict], list[int]]:
+    ordered = sorted(rows, key=lambda r: int(r.get("id") or 0), reverse=True)
+    seen_fps: set[str] = set()
+    kept: list[dict] = []
+    removed_ids: list[int] = []
+    for r in ordered:
+        fp = _trade_fingerprint(r)
+        if fp in seen_fps:
+            rid = int(r.get("id") or 0)
+            if rid > 0:
+                removed_ids.append(rid)
+            continue
+        seen_fps.add(fp)
+        kept.append(r)
+    kept.sort(key=lambda r: (str(r.get("trade_date") or ""), int(r.get("id") or 0)), reverse=True)
+    return kept, removed_ids
+
+
 def list_trades(force_supabase: bool = False) -> list[dict]:
     store = _read_local_store()
     local_rows = [_normalize_row(r, fallback_id=i + 1) for i, r in enumerate(store["trades"])]
@@ -373,8 +406,11 @@ def list_trades(force_supabase: bool = False) -> list[dict]:
             return filtered
 
     local_rows = [r for r in local_rows if int(r["id"]) not in deleted_set]
-    local_rows.sort(key=lambda r: (r["trade_date"], r["id"]), reverse=True)
-    return local_rows
+    deduped, dup_ids = _dedupe_rows(local_rows)
+    if dup_ids:
+        store["trades"] = deduped
+        _write_local_store(store)
+    return deduped
 
 
 def add_or_update_trade(payload: dict) -> dict:
@@ -603,7 +639,9 @@ def sync_with_supabase() -> dict:
             merged_by_id[rid] = r
             _upsert_supabase_row(r)
 
-    final_rows = sorted(merged_by_id.values(), key=lambda r: (r["trade_date"], r["id"]), reverse=True)
+    final_rows, dup_ids = _dedupe_rows(list(merged_by_id.values()))
+    for dup_id in dup_ids:
+        _delete_supabase_row(dup_id)
     store["trades"] = final_rows
     store["deleted_ids"] = sorted(deleted_set)
     _write_local_store(store)
