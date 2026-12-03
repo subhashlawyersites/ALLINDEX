@@ -133,9 +133,16 @@
       document.getElementById("wl-error-msg").textContent = data.error || "Failed to load watchlist";
       return;
     }
-    catalog = data.catalog || [];
-    selectedIds = data.selected_ids || [];
-    renderSelector();
+    const nextCatalog = data.catalog || [];
+    const nextSelected = data.selected_ids || [];
+    const selectorChanged =
+      JSON.stringify(nextCatalog) !== JSON.stringify(catalog) ||
+      JSON.stringify(nextSelected) !== JSON.stringify(selectedIds);
+    catalog = nextCatalog;
+    selectedIds = nextSelected;
+    if (selectorChanged) {
+      renderSelector();
+    }
     renderRows(data.items || []);
     document.getElementById("wl-checked-at").textContent = `Updated: ${data.checked_at || ""}`;
     const badge = document.getElementById("wl-status-badge");
@@ -143,11 +150,22 @@
     badge.className = data.fyers_connected ? "badge bg-success" : "badge bg-warning text-dark";
   }
 
-  document.getElementById("wl-save-btn").addEventListener("click", () => loadWatchlist(selectedIds));
-  document.getElementById("wl-refresh-btn").addEventListener("click", () => loadWatchlist(null));
+  let _wlInFlight = false;
+  async function pollWatchlist() {
+    if (_wlInFlight) return;
+    _wlInFlight = true;
+    try {
+      await loadWatchlist(null);
+    } finally {
+      _wlInFlight = false;
+    }
+  }
 
-  loadWatchlist(null);
-  setInterval(() => loadWatchlist(null), 15000);
+  document.getElementById("wl-save-btn").addEventListener("click", () => loadWatchlist(selectedIds));
+  document.getElementById("wl-refresh-btn").addEventListener("click", () => pollWatchlist());
+
+  pollWatchlist();
+  setInterval(pollWatchlist, 350);
 })();
 </script>
 {% endblock %}

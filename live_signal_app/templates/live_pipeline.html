@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ page_title or "Hybrid Live Market Pipeline" }}</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-alt: #162033;
+      --border: #24324d;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #38bdf8;
+      --gold: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 18px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { margin: 0; font-size: 1.3rem; }
+    .nav-links a {
+      color: var(--blue);
+      text-decoration: none;
+      margin-left: 14px;
+      font-size: 0.9rem;
+    }
+    .nav-links a:hover { text-decoration: underline; }
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .pill-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .pill-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .badge-live { background: rgba(34, 197, 94, 0.16); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge-warn { background: rgba(245, 158, 11, 0.16); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge-off { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .instrument-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .instrument-card.gold-highlight {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: linear-gradient(180deg, #171f32 0%, #111827 100%);
+    }
+    .instrument-card.tick-flash {
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.65);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .sym-name { font-size: 1.15rem; font-weight: 700; }
+    .sym-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .ltp-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .ltp-val { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .delta-pos { color: var(--green); font-weight: 700; }
+    .delta-neg { color: var(--red); font-weight: 700; }
+    .delta-flat { color: var(--muted); font-weight: 600; }
+    .meta-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--card-alt);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.78rem;
+    }
+    .meta-lbl { color: var(--muted); display: block; font-size: 0.7rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: var(--card-alt); color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>Hybrid Live Market Pipeline (Excel COM + FYERS API + Cache)</h1>
+        <div class="sym-sub" id="workbookInfo">Workbook: D:\Fyers one book.xlsm ? Sheet1</div>
+      </div>
+      <div class="nav-links">
+        <a href="/">Dashboard</a>
+        <a href="/excel-live">Excel Live</a>
+        <a href="/real-pnl">Real P/L</a>
+        <a href="/auth">FYERS Auth</a>
+      </div>
+    </div>
+
+    <div class="pipeline-grid">
+      <div class="pill-card">
+        <div class="pill-title">
+          <span>1. Excel Dynamic Feed (B2 / C2)</span>
+          <span class="badge badge-warn" id="excelBadge">WAITING</span>
+        </div>
+        <div id="excelHeartbeat" style="font-size:1.05rem;font-weight:700;">Heartbeat: ?</div>
+        <div class="sym-sub" id="excelAge">Waiting for excel_live_feeder.py</div>
+      </div>
+
+      <div class="pill-card">
+        <div class="pill-title">
+          <span>2. FYERS API Connection</span>
+          <span class="badge badge-warn" id="fyersBadge">CHECKING</span>
+        </div>
+        <div id="fyersStatusText" style="font-size:1.05rem;font-weight:700;">Checking token...</div>
+        <div class="sym-sub" id="fyersSubText">Used for live quotes & fallback verification</div>
+      </div>
+
+      <div class="pill-card">
+        <div class="pill-title">
+          <span>3. Persistent Cache Layer</span>
+          <span class="badge badge-live" id="cacheBadge">READY</span>
+        </div>
+        <div id="cacheStatusText" style="font-size:1.05rem;font-weight:700;">data/excel_live_cache.json</div>
+        <div class="sym-sub" id="cacheSubText">Preserves last valid ticks across restarts</div>
+      </div>
+    </div>
+
+    <div class="cards-grid">
+      <!-- GOLDPETAL Near Future Card (Live MCX until 11:30 PM IST) -->
+      <div class="instrument-card gold-highlight" id="card-GOLDPETAL">
+        <div class="card-head">
+          <div>
+            <div class="sym-name" style="color:var(--gold);">GOLDPETAL (Near Future)</div>
+            <div class="sym-sub">Source: Sheet1!A3 ? MCX Active till 11:30 PM IST</div>
+          </div>
+          <span class="badge badge-live" id="badge-GOLDPETAL">MCX LIVE</span>
+        </div>
+        <div class="ltp-row">
+          <div class="ltp-val" id="ltp-GOLDPETAL">?</div>
+          <div class="delta-flat" id="delta-GOLDPETAL">? 0.00</div>
+        </div>
+        <div class="meta-row">
+          <div><span class="meta-lbl">Prev Tick</span><strong id="prev-GOLDPETAL">?</strong></div>
+          <div><span class="meta-lbl">Live Ticks</span><strong id="ticks-GOLDPETAL">0</strong></div>
+          <div><span class="meta-lbl">Feed Mode</span><strong id="mode-GOLDPETAL">CACHE</strong></div>
+        </div>
+      </div>
+
+      <!-- NIFTY50 Spot Card (NSE Session Closed after 3:30 PM IST) -->
+      <div class="instrument-card" id="card-NIFTY50">
+        <div class="card-head">
+          <div>
+            <div class="sym-name">NIFTY 50 (Spot Index)</div>
+            <div class="sym-sub">Source: Sheet1!A2 ? NSE Closed (Opens 9:15 AM IST)</div>
+          </div>
+          <span class="badge badge-warn" id="badge-NIFTY50">NSE CLOSED</span>
+        </div>
+        <div class="ltp-row">
+          <div class="ltp-val" id="ltp-NIFTY50">?</div>
+          <div class="delta-flat" id="delta-NIFTY50">Static (Closed)</div>
+        </div>
+        <div class="meta-row">
+          <div><span class="meta-lbl">Prev Tick</span><strong id="prev-NIFTY50">?</strong></div>
+          <div><span class="meta-lbl">Live Ticks</span><strong id="ticks-NIFTY50">0</strong></div>
+          <div><span class="meta-lbl">Feed Mode</span><strong id="mode-NIFTY50">CACHE</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>Category</th>
+          <th>Cell / Source</th>
+          <th>LTP</th>
+          <th>Tick ?</th>
+          <th>Ticks Seen</th>
+          <th>Active Layer</th>
+        </tr>
+      </thead>
+      <tbody id="pipelineTableBody">
+        <tr><td colspan="7" style="color:var(--muted);">Loading pipeline snapshot...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    let lastGoldLtp = null;
+
+    function fmtNum(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n === 0) return "?";
+      return n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function updateCard(sym, item, isGold) {
+      if (!item) return;
+      const ltpEl = document.getElementById(`ltp-${sym}`);
+      const deltaEl = document.getElementById(`delta-${sym}`);
+      const prevEl = document.getElementById(`prev-${sym}`);
+      const ticksEl = document.getElementById(`ticks-${sym}`);
+      const modeEl = document.getElementById(`mode-${sym}`);
+      const cardEl = document.getElementById(`card-${sym}`);
+
+      const ltp = Number(item.ltp || 0);
+      const delta = Number(item.tick_delta || 0);
+
+      if (ltpEl) ltpEl.textContent = fmtNum(ltp);
+      if (prevEl) prevEl.textContent = fmtNum(item.prev_ltp);
+      if (ticksEl) ticksEl.textContent = String(item.tick_count ?? 0);
+      if (modeEl) modeEl.textContent = item.active_layer || "EXCEL";
+
+      if (deltaEl) {
+        if (delta > 0) {
+          deltaEl.className = "delta-pos";
+          deltaEl.textContent = `+${delta.toFixed(2)}`;
+        } else if (delta < 0) {
+          deltaEl.className = "delta-neg";
+          deltaEl.textContent = `${delta.toFixed(2)}`;
+        } else {
+          deltaEl.className = "delta-flat";
+          deltaEl.textContent = isGold ? "? 0.00 (Listening)" : "Static (NSE Closed)";
+        }
+      }
+
+      if (isGold && cardEl && lastGoldLtp !== null && ltp !== lastGoldLtp && ltp > 0) {
+        cardEl.classList.add("tick-flash");
+        setTimeout(() => cardEl.classList.remove("tick-flash"), 280);
+      }
+      if (isGold && ltp > 0) lastGoldLtp = ltp;
+    }
+
+    async function pollPipeline() {
+      try {
+        const res = await fetch("/api/live-pipeline", { cache: "no-store" });
+        const data = await res.json();
+
+        // 1. Excel Layer
+        const ex = data.excel || {};
+        const exBadge = document.getElementById("excelBadge");
+        const exHb = document.getElementById("excelHeartbeat");
+        const exAge = document.getElementById("excelAge");
+        if (ex.connected) {
+          exBadge.className = "badge badge-live";
+          exBadge.textContent = ex.live_status || "LIVE";
+        } else {
+          exBadge.className = "badge badge-warn";
+          exBadge.textContent = "CACHED";
+        }
+        exHb.textContent = `Heartbeat (B2): ${ex.heartbeat || "?"}`;
+        exAge.textContent = ex.updated_at ? `Last push: ${ex.updated_at}` : "Start excel_live_feeder.py to stream live";
+
+        // 2. FYERS Layer
+        const fy = data.fyers || {};
+        const fyBadge = document.getElementById("fyersBadge");
+        const fyText = document.getElementById("fyersStatusText");
+        const fySub = document.getElementById("fyersSubText");
+        if (fy.connected) {
+          fyBadge.className = "badge badge-live";
+          fyBadge.textContent = "CONNECTED";
+          fyText.textContent = "FYERS Token Active";
+        } else {
+          fyBadge.className = "badge badge-off";
+          fyBadge.textContent = "DISCONNECTED";
+          fyText.textContent = "Token Missing / Expired";
+        }
+        fySub.textContent = fy.detail || "";
+
+        // 3. Cache Layer
+        const ca = data.cache || {};
+        document.getElementById("cacheSubText").textContent = ca.saved_at
+          ? `Last disk sync: ${ca.saved_at}`
+          : "Ready to persist incoming ticks";
+
+        // Cards + Table
+        const items = data.items || [];
+        const bySym = {};
+        for (const it of items) bySym[String(it.symbol || "").toUpperCase()] = it;
+
+        updateCard("GOLDPETAL", bySym["GOLDPETAL"], true);
+        updateCard("NIFTY50", bySym["NIFTY50"], false);
+
+        const tbody = document.getElementById("pipelineTableBody");
+        if (items.length) {
+          tbody.innerHTML = items.map(it => `
+            <tr>
+              <td><strong>${it.symbol || ""}</strong></td>
+              <td>${it.category || ""}</td>
+              <td>${it.cell_ref || it.segment || ""}</td>
+              <td><strong>${fmtNum(it.ltp)}</strong></td>
+              <td>${Number(it.tick_delta || 0).toFixed(2)}</td>
+              <td>${it.tick_count ?? 0}</td>
+              <td><span class="badge badge-live">${it.active_layer || "EXCEL"}</span></td>
+            </tr>
+          `).join("");
+        }
+      } catch (err) {
+        console.error("Pipeline poll error:", err);
+      }
+    }
+
+    pollPipeline();
+    setInterval(pollPipeline, 600);
+  </script>
+</body>
+</html>

@@ -15,3 +15,16 @@ build/
 live_signal_app/.fyers_token.json
 live_signal_app/.active_feed_index.json
 reports/*.bak
+*.bak_*
+*.bak
+*.bak_showall
+live_signal_app/.excel_live_latest.json
+live_signal_app/active_trades.json
+live_signal_app/critical_events.json
+live_signal_app/session_lifecycle_events.json
+data/watchlist_quotes_cache.json
+data/watchlist_selection.json
+data/.active_feed_source.json
+data/real_trade_daily_pnl.json
+data/*.csv
+reports/*.csv

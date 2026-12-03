@@ -207,6 +207,92 @@ def _candles_to_df(candles: list) -> pd.DataFrame:
     return _normalize_bar_df(df)
 
 
+
+FEED_SOURCE_MODES = ("LOCAL_CACHED", "FYERS_API", "EXCEL_FEED")
+_FEED_SOURCE_FILE = DATA_DIR / ".active_feed_source.json"
+_ACTIVE_FEED_SOURCE = "FYERS_API"
+
+
+
+_FYERS_API_CUT = False
+
+def is_fyers_api_cut() -> bool:
+    return bool(_FYERS_API_CUT)
+
+def set_fyers_api_cut(cut: bool) -> bool:
+    global _FYERS_API_CUT
+    _FYERS_API_CUT = bool(cut)
+    return _FYERS_API_CUT
+
+def get_feed_source_mode() -> str:
+    global _ACTIVE_FEED_SOURCE
+    with _CACHE_LOCK:
+        if _ACTIVE_FEED_SOURCE in FEED_SOURCE_MODES:
+            return _ACTIVE_FEED_SOURCE
+        if _FEED_SOURCE_FILE.exists():
+            try:
+                raw = str((json.loads(_FEED_SOURCE_FILE.read_text(encoding="utf-8")) or {}).get("mode") or "").strip().upper()
+                if raw in FEED_SOURCE_MODES:
+                    _ACTIVE_FEED_SOURCE = raw
+                    return _ACTIVE_FEED_SOURCE
+            except Exception:
+                pass
+        _ACTIVE_FEED_SOURCE = "FYERS_API"
+        return _ACTIVE_FEED_SOURCE
+
+
+def set_feed_source_mode(mode: str) -> str:
+    global _ACTIVE_FEED_SOURCE
+    m = str(mode or "").strip().upper()
+    if m not in FEED_SOURCE_MODES:
+        m = "FYERS_API"
+    with _CACHE_LOCK:
+        _ACTIVE_FEED_SOURCE = m
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            _FEED_SOURCE_FILE.write_text(json.dumps({"mode": m}), encoding="utf-8")
+        except Exception:
+            pass
+    return _ACTIVE_FEED_SOURCE
+
+
+def build_excel_feed_candles(index_key: str, excel_items: list[dict]) -> tuple[pd.DataFrame | None, str]:
+    key = str(index_key or "").upper()
+    match = None
+    for it in (excel_items or []):
+        sym = str(it.get("symbol") or "").upper()
+        if sym == key or (key == "NIFTY50" and sym in ("NIFTY", "NIFTY50")):
+            match = it
+            break
+
+    ltp = float((match or {}).get("ltp") or 0.0)
+    if not match or ltp <= 0:
+        return None, ""
+
+    with _CACHE_LOCK:
+        base_entry = _HISTORY_CACHE.get(key)
+        base_df = base_entry[1].copy() if (base_entry is not None and base_entry[1] is not None and not base_entry[1].empty) else None
+    if base_df is None or base_df.empty:
+        base_df = _load_csv_fallback(key)
+    if base_df is None or base_df.empty:
+        return None, ""
+
+    now_ist = datetime.now(IST)
+    live_quote = {
+        "ltp": ltp,
+        "open_price": float(match.get("open") or ltp),
+        "high_price": float(match.get("high") or ltp),
+        "low_price": float(match.get("low") or ltp),
+        "prev_close_price": float(match.get("prev_close") or ltp),
+        "updated_ist": now_ist.strftime("%H:%M:%S"),
+        "source": "EXCEL_LIVE",
+        "cell_ref": match.get("cell_ref") or "",
+    }
+    df_out = _merge_live_quote_into_df(base_df, live_quote, now_ist)
+    df_out.attrs["live_quote"] = live_quote
+    return df_out, "EXCEL_LIVE_15M"
+
+
 def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: bool = True, force_refresh: bool = False) -> tuple[pd.DataFrame, str]:
     """
     Fetches recent 15m candles and live quotes from Fyers API v3 when allow_fyers=True
@@ -215,6 +301,31 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
     cfg = INDEX_CONFIGS[index_key]
     client_id = (os.getenv("FYERS_APP_ID") or os.getenv("FYERS_CLIENT_ID") or "").strip()
     access_token = (load_access_token() or os.getenv("FYERS_ACCESS_TOKEN") or "").strip()
+
+    mode = get_feed_source_mode()
+    if mode == "LOCAL_CACHED":
+        with _CACHE_LOCK:
+            sess_df = _SESSION_CANDLES.get(index_key)
+        if sess_df is not None and not sess_df.empty:
+            return sess_df.copy(), "SESSION_CACHED_15M"
+        df_csv = _load_csv_fallback(index_key)
+        with _CACHE_LOCK:
+            if index_key not in _SESSION_CANDLES and df_csv is not None and not df_csv.empty:
+                _SESSION_CANDLES[index_key] = df_csv.copy()
+        return df_csv, "LOCAL_CSV_1Y"
+
+    if mode == "EXCEL_FEED":
+        try:
+            from app import _EXCEL_LIVE_CACHE
+            df_xl, xl_src = build_excel_feed_candles(index_key, _EXCEL_LIVE_CACHE.get("EXCEL") or [])
+            if df_xl is not None and not df_xl.empty:
+                return df_xl, xl_src
+        except Exception:
+            pass
+    if get_feed_source_mode() == "EXCEL_FEED":
+        allow_fyers = False
+    if is_fyers_api_cut():
+        allow_fyers = False
 
     if allow_fyers and client_id and access_token:
         now_mono = time.monotonic()
@@ -382,3 +493,105 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
         if index_key not in _SESSION_CANDLES and df_csv is not None and not df_csv.empty:
             _SESSION_CANDLES[index_key] = df_csv.copy()
     return df_csv, "LOCAL_CSV_1Y"
+
+FEED_SOURCE_MODES = ("EXCEL_FEED", "FYERS_API", "LOCAL_CACHED")
+_ACTIVE_FEED_SOURCE = "EXCEL_FEED"
+_FYERS_API_CUT = False
+
+def get_feed_source_mode() -> str:
+    global _ACTIVE_FEED_SOURCE
+    if _ACTIVE_FEED_SOURCE not in FEED_SOURCE_MODES:
+        _ACTIVE_FEED_SOURCE = "EXCEL_FEED"
+    return _ACTIVE_FEED_SOURCE
+
+def set_feed_source_mode(mode: str) -> str:
+    global _ACTIVE_FEED_SOURCE
+    m = str(mode or "").strip().upper()
+    if "EXCEL" in m:
+        _ACTIVE_FEED_SOURCE = "EXCEL_FEED"
+    elif "FYER" in m:
+        _ACTIVE_FEED_SOURCE = "FYERS_API"
+    elif "LOCAL" in m or "CACH" in m:
+        _ACTIVE_FEED_SOURCE = "LOCAL_CACHED"
+    return _ACTIVE_FEED_SOURCE
+
+def is_fyers_api_cut() -> bool:
+    return bool(_FYERS_API_CUT)
+
+def set_fyers_api_cut(cut: bool) -> bool:
+    global _FYERS_API_CUT
+    _FYERS_API_CUT = bool(cut)
+    return _FYERS_API_CUT
+
+def get_latest_excel_ticks() -> dict:
+    try:
+        import sys
+        for mod_name in ("app", "live_signal_app.app"):
+            mod = sys.modules.get(mod_name)
+            if mod is not None and hasattr(mod, "_EXCEL_LIVE_CACHE"):
+                cache = getattr(mod, "_EXCEL_LIVE_CACHE") or {}
+                items = cache.get("EXCEL") or []
+                out = {}
+                for row in items:
+                    if isinstance(row, dict):
+                        sym = str(row.get("index_key") or row.get("symbol") or row.get("mapped_index") or "").strip().upper()
+                        if sym in ("NIFTY", "NIFTY50", "NIFTY 50", "NSE:NIFTY50-INDEX"):
+                            sym = "NIFTY50"
+                        elif sym in ("BANKNIFTY", "NIFTY BANK", "NSE:NIFTYBANK-INDEX"):
+                            sym = "BANKNIFTY"
+                        elif sym in ("FINNIFTY", "FIN SERVICE", "NSE:FINNIFTY-INDEX"):
+                            sym = "FINNIFTY"
+                        elif sym in ("SENSEX", "BSE:SENSEX-INDEX"):
+                            sym = "SENSEX"
+                        elif sym in ("GOLDPETAL", "GOLD PETAL", "MCX:GOLDPETAL"):
+                            sym = "GOLDPETAL"
+                        ltp = row.get("ltp") if row.get("ltp") is not None else row.get("price")
+                        try:
+                            val = float(ltp)
+                            if sym and val > 0:
+                                out[sym] = val
+                        except Exception:
+                            pass
+                return out
+    except Exception:
+        pass
+    return {}
+
+
+def get_latest_excel_rows() -> dict:
+    try:
+        import sys
+        for mod_name in ("app", "live_signal_app.app"):
+            mod = sys.modules.get(mod_name)
+            if mod is not None and hasattr(mod, "_EXCEL_LIVE_CACHE"):
+                cache = getattr(mod, "_EXCEL_LIVE_CACHE") or {}
+                items = cache.get("EXCEL") or []
+                out = {}
+                for row in items:
+                    if isinstance(row, dict):
+                        raw_sym = str(row.get("symbol") or "").strip().upper()
+                        norm = raw_sym
+                        if raw_sym in ("NIFTY", "NIFTY50", "NIFTY 50", "NSE:NIFTY50-INDEX"):
+                            norm = "NIFTY50"
+                        elif raw_sym in ("BANKNIFTY", "BANK NIFTY", "NIFTY BANK", "NSE:NIFTYBANK-INDEX"):
+                            norm = "BANKNIFTY"
+                        elif raw_sym in ("FINNIFTY", "FIN NIFTY", "NSE:FINNIFTY-INDEX"):
+                            norm = "FINNIFTY"
+                        elif raw_sym in ("SENSEX", "BSE:SENSEX-INDEX"):
+                            norm = "SENSEX"
+                        elif raw_sym in ("GOLDPETAL", "GOLD PETAL", "MCX:GOLDPETAL"):
+                            norm = "GOLDPETAL"
+                        try:
+                            ltp_val = float(row.get("ltp"))
+                        except Exception:
+                            ltp_val = None
+                        if norm and ltp_val is not None and ltp_val > 0:
+                            out[norm] = dict(row, normalized_symbol=norm, ltp=ltp_val)
+                return out
+    except Exception:
+        pass
+    return {}
+
+def get_latest_excel_ticks() -> dict:
+    rows = get_latest_excel_rows()
+    return {k: v["ltp"] for k, v in rows.items() if isinstance(v, dict) and "ltp" in v}

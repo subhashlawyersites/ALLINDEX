@@ -719,6 +719,12 @@
       <span class="spot-live-wrap" data-spot-initial-loading="1">&middot; Spot: <strong id="topActiveFeedSpot" class="pos" data-track-delta="" data-prev-num="25607.2">25607.20</strong><span id="topFeedSpotSpinner" class="global-spinner" style="width: 12px; height: 12px; margin-left: 6px; display: none;" aria-hidden="true"></span><span id="topFeedSpotBar" class="spot-mini-progress" aria-hidden="true"></span></span>
       <span class="muted" id="topActiveFeedMeta">&middot; CONFIRMED_PUT &middot; SESSION_CACHED_15M</span>
     </div>
+    <div class="feed-group" id="feedSourceGroup">
+      <span class="muted" style="font-size:0.76rem;">Connection:</span>
+      <button type="button" class="btn" style="padding:3px 8px;font-size:0.76rem;" data-feed-source="LOCAL_CACHED" onclick="window.switchFeedSource('LOCAL_CACHED')">Local Cached</button>
+      <button type="button" class="btn" style="padding:3px 8px;font-size:0.76rem;" data-feed-source="FYERS_API" onclick="window.switchFeedSource('FYERS_API')">Fyers API</button>
+      <button type="button" class="btn" style="padding:3px 8px;font-size:0.76rem;" data-feed-source="EXCEL_FEED" onclick="window.switchFeedSource('EXCEL_FEED')">Excel Feed</button>
+    </div>
     <div class="feed-group">
       <div class="feed-slot-cluster" id="topFeedSlotCluster">
         <button type="button" class="btn feed-slot-trigger" id="topFeedSlotToggleBtn" aria-expanded="false" aria-controls="topFeedSlotDrawer" onclick="(function(btn){var box=btn.closest('.feed-slot-cluster');var open=!box.classList.contains('is-open');box.classList.toggle('is-open',open);btn.setAttribute('aria-expanded',open?'true':'false');})(this)">
@@ -1065,6 +1071,19 @@
   {% block scripts %}{% endblock %}
 
   <script>
+    window.showFeedSourceAlert = function(msg) {
+      let box = document.getElementById("feedSourceAlertToast");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "feedSourceAlertToast";
+        box.style.cssText = "position:fixed;top:54px;right:16px;z-index:9999;padding:8px 14px;border-radius:8px;background:#0f172a;color:#f8fafc;border:1px solid #22c55e;box-shadow:0 8px 24px rgba(0,0,0,0.35);font-size:0.82rem;font-weight:600;";
+        document.body.appendChild(box);
+      }
+      box.textContent = msg;
+      box.style.display = "block";
+      clearTimeout(window._feedAlertTimer);
+      window._feedAlertTimer = setTimeout(() => { box.style.display = "none"; }, 3500);
+    };
     window.switchLiveFeedIndex = async function(indexKey) {
       if (!indexKey) return;
       const k = String(indexKey).trim().toUpperCase();
@@ -1606,6 +1625,203 @@
   if (closeBtn) closeBtn.addEventListener("click", function() { backdrop.classList.remove("open"); });
   backdrop.addEventListener("click", function(ev) {
     if (ev.target === backdrop) backdrop.classList.remove("open");
+  });
+})();
+</script>
+
+
+<script>
+(function() {
+  function showFeedBanner(text) {
+    var el = document.getElementById("excelFeedStatusBanner");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "excelFeedStatusBanner";
+      el.style.cssText = "position:fixed;top:52px;right:14px;z-index:99999;padding:8px 14px;border-radius:6px;background:#111827;color:#ffffff;border:1px solid #16a34a;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,0.3);";
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.display = "block";
+    clearTimeout(window.__feedBannerTimer);
+    window.__feedBannerTimer = setTimeout(function() { el.style.display = "none"; }, 3500);
+  }
+
+  async function applyFeedMode(mode, withAlert) {
+    var m = String(mode || "EXCEL_FEED").trim().toUpperCase();
+    try {
+      var resp = await fetch("/api/feed/source", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: m })
+      });
+      var data = await resp.json();
+      var active = (data && data.feed_source) ? data.feed_source : m;
+      document.querySelectorAll("[data-feed-source]").forEach(function(btn) {
+        var bMode = String(btn.getAttribute("data-feed-source") || "").toUpperCase();
+        btn.classList.toggle("primary", bMode === active);
+      });
+      if (withAlert) {
+        showFeedBanner("Active Feed: " + active);
+      }
+      if (typeof window.triggerLivePoll === "function") {
+        await window.triggerLivePoll();
+      }
+    } catch (e) {
+      if (withAlert) showFeedBanner("Feed switch error: " + e);
+    }
+  }
+
+  window.switchFeedSource = function(mode) { applyFeedMode(mode, true); };
+
+  document.addEventListener("DOMContentLoaded", function() {
+    document.querySelectorAll("[data-feed-source]").forEach(function(btn) {
+      btn.addEventListener("click", function(ev) {
+        ev.preventDefault();
+        var m = btn.getAttribute("data-feed-source");
+        applyFeedMode(m, true);
+      });
+    });
+    fetch("/api/feed/source")
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        var active = (d && d.feed_source) ? d.feed_source : "EXCEL_FEED";
+        document.querySelectorAll("[data-feed-source]").forEach(function(btn) {
+          var bMode = String(btn.getAttribute("data-feed-source") || "").toUpperCase();
+          btn.classList.toggle("primary", bMode === active);
+        });
+      })
+      .catch(function() {});
+  });
+})();
+</script>
+
+
+<script>
+(function() {
+  function showFeedAlert(msg) {
+    var box = document.getElementById("feedModeAlertBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "feedModeAlertBox";
+      box.style.cssText = "position:fixed;top:52px;right:14px;z-index:99999;padding:8px 14px;border-radius:6px;background:#0f172a;color:#ffffff;border:2px solid #22c55e;font-size:13px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,0.35);";
+      document.body.appendChild(box);
+    }
+    box.textContent = msg;
+    box.style.display = "block";
+    clearTimeout(window.__feedAlertTimeout);
+    window.__feedAlertTimeout = setTimeout(function() { box.style.display = "none"; }, 3500);
+  }
+
+  function detectButtonMode(el) {
+    var attr = (el.getAttribute("data-feed-source") || el.getAttribute("data-mode") || el.getAttribute("data-source") || "").toUpperCase();
+    if (attr) return attr;
+    var txt = (el.textContent || "").trim().toUpperCase();
+    if (txt.indexOf("EXCEL") !== -1) return "EXCEL_FEED";
+    if (txt.indexOf("FYERS") !== -1) return "FYERS_API";
+    if (txt.indexOf("LOCAL") !== -1 || txt.indexOf("CACH") !== -1) return "LOCAL_CACHED";
+    return "";
+  }
+
+  function markActiveButtons(activeMode) {
+    var allButtons = document.querySelectorAll("button, a, [role='button']");
+    allButtons.forEach(function(el) {
+      var m = detectButtonMode(el);
+      if (!m) return;
+      var isMatch = (m === activeMode) || (activeMode === "EXCEL_FEED" && m.indexOf("EXCEL") !== -1);
+      el.classList.toggle("primary", isMatch);
+      el.classList.toggle("active", isMatch);
+    });
+  }
+
+  window.setFeedModeNow = async function(mode) {
+    var targetMode = String(mode || "EXCEL_FEED").toUpperCase();
+    try {
+      var r = await fetch("/api/feed/source", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: targetMode })
+      });
+      var j = await r.json();
+      var chosen = (j && j.feed_source) ? j.feed_source : targetMode;
+      markActiveButtons(chosen);
+      showFeedAlert("Switched Feed Mode -> " + chosen);
+      if (typeof window.triggerLivePoll === "function") {
+        await window.triggerLivePoll();
+      }
+    } catch (err) {
+      showFeedAlert("Error switching feed: " + err);
+    }
+  };
+
+  window.switchFeedSource = window.setFeedModeNow;
+
+  document.addEventListener("DOMContentLoaded", function() {
+    var allButtons = document.querySelectorAll("button, a, [role='button']");
+    allButtons.forEach(function(el) {
+      var m = detectButtonMode(el);
+      if (!m) return;
+      el.addEventListener("click", function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.setFeedModeNow(m);
+      }, true);
+    });
+
+    fetch("/api/feed/source")
+      .then(function(r) { return r.json(); })
+      .then(function(j) {
+        var active = (j && j.feed_source) ? j.feed_source : "EXCEL_FEED";
+        markActiveButtons(active);
+      })
+      .catch(function() {
+        markActiveButtons("EXCEL_FEED");
+      });
+  });
+})();
+</script>
+
+
+<script>
+(function() {
+  function syncFyersCutBtn(isCut) {
+    var btn = document.getElementById("btnCutFyersApi");
+    if (!btn) {
+      var bar = document.getElementById("topLiveFeedBar") || document.body;
+      btn = document.createElement("button");
+      btn.id = "btnCutFyersApi";
+      btn.type = "button";
+      btn.style.cssText = "margin-left:8px;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;";
+      bar.appendChild(btn);
+      btn.addEventListener("click", async function(e) {
+        e.preventDefault();
+        try {
+          var nextCut = btn.getAttribute("data-cut") !== "1";
+          var r = await fetch("/api/feed/fyers-cut", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cut: nextCut })
+          });
+          var j = await r.json();
+          syncFyersCutBtn(Boolean(j && j.fyers_cut));
+          if (typeof window.showFeedAlert === "function") {
+            window.showFeedAlert(j.fyers_cut ? "Fyers API CUT (Blocked)" : "Fyers API ALLOWED");
+          }
+          if (typeof window.triggerLivePoll === "function") await window.triggerLivePoll();
+        } catch (err) {}
+      });
+    }
+    btn.setAttribute("data-cut", isCut ? "1" : "0");
+    btn.textContent = isCut ? "Fyers API: CUT" : "Cut Fyers API";
+    btn.style.background = isCut ? "#dc2626" : "#1e293b";
+    btn.style.color = "#ffffff";
+    btn.style.border = isCut ? "1px solid #fca5a5" : "1px solid #64748b";
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    fetch("/api/feed/fyers-cut")
+      .then(function(r) { return r.json(); })
+      .then(function(j) { syncFyersCutBtn(Boolean(j && j.fyers_cut)); })
+      .catch(function() { syncFyersCutBtn(false); });
   });
 })();
 </script>

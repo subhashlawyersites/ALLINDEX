@@ -283,6 +283,104 @@ def _save_quotes_cache(quotes_map: dict[str, dict[str, Any]]) -> None:
 _MEM_QUOTE_CACHE: dict[str, Any] = {"mono": 0.0, "key": "", "quotes": {}}
 
 
+
+def _load_excel_live_ltps() -> dict[str, dict[str, Any]]:
+    import json
+    import urllib.request
+
+    out: dict[str, dict[str, Any]] = {}
+
+    def _to_float(val: Any) -> float | None:
+        if val is None or val == "":
+            return None
+        try:
+            f = float(val)
+            return f if f == f else None
+        except (TypeError, ValueError):
+            return None
+
+    def _ingest_payload(data: object) -> None:
+        items = data.get("items") if isinstance(data, dict) else []
+        if not isinstance(items, list):
+            return
+        for row in items:
+            if not isinstance(row, dict):
+                continue
+            ltp = _to_float(row.get("ltp"))
+            if ltp is None or ltp <= 0:
+                continue
+
+            prev_close = _to_float(row.get("prev_close"))
+            change = _to_float(row.get("net_change") if row.get("net_change") is not None else row.get("change"))
+            change_pct = _to_float(row.get("pct_change") if row.get("pct_change") is not None else row.get("change_pct"))
+            if change is None and prev_close and prev_close > 0:
+                change = round(ltp - prev_close, 2)
+            if change_pct is None and change is not None and prev_close and prev_close > 0:
+                change_pct = round((change / prev_close) * 100.0, 2)
+
+            entry: dict[str, Any] = {
+                "ltp": round(ltp, 2),
+                "change": round(change, 2) if change is not None else None,
+                "change_pct": round(change_pct, 2) if change_pct is not None else None,
+                "high": _to_float(row.get("high")),
+                "low": _to_float(row.get("low")),
+                "prev_close": prev_close,
+            }
+
+            sym = str(row.get("symbol") or "").strip().upper()
+            seg = str(row.get("segment") or "").strip().upper()
+            keys = set()
+            if sym:
+                keys.add(sym)
+                if "GOLD" in sym:
+                    keys.add("GOLDPETAL")
+                if "NIFTY50" in sym or sym == "NIFTY 50":
+                    keys.update({"NIFTY50", "NSE:NIFTY50-INDEX"})
+                if "BANKNIFTY" in sym or "NIFTYBANK" in sym:
+                    keys.update({"BANKNIFTY", "NSE:NIFTYBANK-INDEX"})
+                if "FINNIFTY" in sym:
+                    keys.update({"FINNIFTY", "NSE:FINNIFTY-INDEX"})
+                if "SENSEX" in sym:
+                    keys.update({"SENSEX", "BSE:SENSEX-INDEX"})
+            if seg:
+                fyers_part = seg.split("(", 1)[0].strip()
+                if fyers_part:
+                    keys.add(fyers_part)
+                if "GOLD" in seg:
+                    keys.add("GOLDPETAL")
+                if "NIFTY50-INDEX" in seg:
+                    keys.update({"NIFTY50", "NSE:NIFTY50-INDEX"})
+                if "NIFTYBANK-INDEX" in seg:
+                    keys.update({"BANKNIFTY", "NSE:NIFTYBANK-INDEX"})
+                if "FINNIFTY-INDEX" in seg:
+                    keys.update({"FINNIFTY", "NSE:FINNIFTY-INDEX"})
+                if "SENSEX-INDEX" in seg:
+                    keys.update({"SENSEX", "BSE:SENSEX-INDEX"})
+
+            for k in keys:
+                out[k] = dict(entry)
+
+    for url in ("http://127.0.0.1:5055/api/excel-live/state", "http://127.0.0.1:5050/api/excel-live/state"):
+        try:
+            raw = urllib.request.urlopen(url, timeout=0.25).read().decode("utf-8", errors="replace")
+            _ingest_payload(json.loads(raw))
+            if out:
+                return out
+        except Exception:
+            continue
+
+    for cand in (BASE_DIR / "excel_live_state.json", BASE_DIR.parent / "excel_live_state.json"):
+        try:
+            if cand.exists():
+                _ingest_payload(json.loads(cand.read_text(encoding="utf-8", errors="replace")))
+                if out:
+                    return out
+        except Exception:
+            continue
+
+    return out
+
+
 def fetch_watchlist_quotes(selected_ids: list[str] | None = None) -> dict[str, Any]:
     import os
     from dotenv import load_dotenv
@@ -334,7 +432,55 @@ def fetch_watchlist_quotes(selected_ids: list[str] | None = None) -> dict[str, A
     live_connected = bool(auth_token and client_id)
     rate_limited = False
 
-    if not served_from_cache and live_connected and symbols:
+    excel_ltps = _load_excel_live_ltps()
+    def _excel_ltp_val(key: str) -> float:
+        entry = excel_ltps.get(key)
+        if isinstance(entry, dict):
+            try:
+                return float(entry.get("ltp") or 0)
+            except (TypeError, ValueError):
+                return 0.0
+        try:
+            return float(entry or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    all_covered_by_excel = bool(items) and all(
+        (
+            (str(it.get("root") or "").strip().upper() == "GOLDPETAL" or "GOLDPETAL" in str(it.get("id") or "").strip().upper())
+            and _excel_ltp_val("GOLDPETAL") > 0
+        )
+        or (str(it.get("symbol") or "").strip().upper() in excel_ltps and _excel_ltp_val(str(it.get("symbol") or "").strip().upper()) > 0)
+        for it in items
+    )
+
+    def _match_excel_entry(item: dict[str, Any]) -> dict[str, Any] | None:
+        if not excel_ltps:
+            return None
+        sym_up = str(item.get("symbol") or "").strip().upper()
+        id_up = str(item.get("id") or "").strip().upper()
+        root_up = str(item.get("root") or "").strip().upper()
+        lbl_up = str(item.get("label") or "").strip().upper()
+        candidates = [sym_up, id_up, root_up, lbl_up]
+        if any("GOLD" in x for x in candidates if x):
+            candidates.insert(0, "GOLDPETAL")
+        if any("NIFTY50" in x or x == "NIFTY 50" for x in candidates if x):
+            candidates.extend(["NIFTY50", "NSE:NIFTY50-INDEX"])
+        if any("BANKNIFTY" in x or "NIFTYBANK" in x for x in candidates if x):
+            candidates.extend(["BANKNIFTY", "NSE:NIFTYBANK-INDEX"])
+        if any("FINNIFTY" in x for x in candidates if x):
+            candidates.extend(["FINNIFTY", "NSE:FINNIFTY-INDEX"])
+        if any("SENSEX" in x for x in candidates if x):
+            candidates.extend(["SENSEX", "BSE:SENSEX-INDEX"])
+        for ck in candidates:
+            entry = excel_ltps.get(ck)
+            if isinstance(entry, dict) and float(entry.get("ltp") or 0) > 0:
+                return entry
+        return None
+
+    any_covered_by_excel = bool(items) and any(_match_excel_entry(it) is not None for it in items)
+
+    if not served_from_cache and live_connected and symbols and not all_covered_by_excel and not any_covered_by_excel:
         try:
             fyers = fyersModel.FyersModel(
                 client_id=client_id,
@@ -393,15 +539,51 @@ def fetch_watchlist_quotes(selected_ids: list[str] | None = None) -> dict[str, A
                 "prev_close": None,
                 "feed_status": "DAILY_LIMIT" if rate_limited else ("NO_TOKEN" if not live_connected else "NO_QUOTE"),
             }
+        row_ltp = q.get("ltp")
+        row_change = q.get("change")
+        row_change_pct = q.get("change_pct")
+        row_feed = q.get("feed_status")
+
+        row_high = q.get("high")
+        row_low = q.get("low")
+        row_prev_close = q.get("prev_close")
+
+        # --- EXCEL LIVE OVERRIDE FOR MATCHED SYMBOLS & INDICES ---
+        ex_entry = _match_excel_entry(it)
+        if ex_entry is not None:
+            ex_val = float(ex_entry.get("ltp") or 0)
+            if ex_val > 0:
+                row_ltp = round(ex_val, 2)
+                row_feed = "EXCEL_LIVE"
+                if ex_entry.get("prev_close") is not None:
+                    row_prev_close = ex_entry.get("prev_close")
+                if ex_entry.get("high") is not None:
+                    row_high = ex_entry.get("high")
+                if ex_entry.get("low") is not None:
+                    row_low = ex_entry.get("low")
+                if ex_entry.get("change") is not None:
+                    row_change = ex_entry.get("change")
+                if ex_entry.get("change_pct") is not None:
+                    row_change_pct = ex_entry.get("change_pct")
+                if row_change is None:
+                    try:
+                        pc = float(row_prev_close or 0)
+                        if pc > 0:
+                            row_change = round(row_ltp - pc, 2)
+                            if row_change_pct is None:
+                                row_change_pct = round((row_change / pc) * 100.0, 2)
+                    except (TypeError, ValueError):
+                        pass
+
         rows.append({
             **it,
-            "ltp": q.get("ltp"),
-            "change": q.get("change"),
-            "change_pct": q.get("change_pct"),
-            "high": q.get("high"),
-            "low": q.get("low"),
-            "prev_close": q.get("prev_close"),
-            "feed_status": q.get("feed_status"),
+            "ltp": row_ltp,
+            "change": row_change,
+            "change_pct": row_change_pct,
+            "high": row_high,
+            "low": row_low,
+            "prev_close": row_prev_close,
+            "feed_status": row_feed,
             "checked_at": now_ist_str,
         })
 

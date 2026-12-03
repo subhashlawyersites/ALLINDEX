@@ -109,6 +109,110 @@ def _maybe_enqueue_signal_and_alert(st: dict, event_type: str | None = None, mes
         )
 
 
+
+
+def _set_state_field(obj, key, val):
+    if isinstance(obj, dict):
+        obj[key] = val
+    else:
+        try:
+            setattr(obj, key, val)
+        except Exception:
+            pass
+
+
+def get_latest_excel_rows():
+    out = {}
+    try:
+        cache = globals().get("_EXCEL_LIVE_CACHE") or {}
+        items = cache.get("EXCEL") or []
+        for row in items:
+            if not isinstance(row, dict):
+                continue
+            raw_sym = str(row.get("symbol") or "").strip().upper()
+            if raw_sym in ("NIFTY", "NIFTY50", "NIFTY 50", "NSE:NIFTY50-INDEX"):
+                norm = "NIFTY50"
+            elif raw_sym in ("BANKNIFTY", "BANK NIFTY", "NIFTY BANK", "NSE:NIFTYBANK-INDEX"):
+                norm = "BANKNIFTY"
+            elif raw_sym in ("FINNIFTY", "FIN NIFTY", "NSE:FINNIFTY-INDEX"):
+                norm = "FINNIFTY"
+            elif raw_sym in ("SENSEX", "BSE:SENSEX-INDEX"):
+                norm = "SENSEX"
+            elif raw_sym in ("GOLDPETAL", "GOLD PETAL", "MCX:GOLDPETAL"):
+                norm = "GOLDPETAL"
+            else:
+                norm = raw_sym
+            try:
+                ltp_val = float(row.get("ltp"))
+            except Exception:
+                ltp_val = None
+            if norm and ltp_val is not None and ltp_val > 0:
+                out[norm] = dict(row, normalized_symbol=norm, ltp=ltp_val)
+    except Exception:
+        pass
+    return out
+
+def _apply_excel_live_override(states, sources=None):
+    if get_feed_source_mode() != "EXCEL_FEED":
+        return states, sources
+    rows = get_latest_excel_rows()
+    if not rows:
+        return states, sources
+    alias_map = {
+        "NIFTY50": ("NIFTY50", "NIFTY 50", "NIFTY", "NSE:NIFTY50-INDEX"),
+        "BANKNIFTY": ("BANKNIFTY", "BANK NIFTY", "NSE:NIFTYBANK-INDEX"),
+        "FINNIFTY": ("FINNIFTY", "FIN NIFTY", "NSE:FINNIFTY-INDEX"),
+        "SENSEX": ("SENSEX", "BSE:SENSEX-INDEX"),
+        "GOLDPETAL": ("GOLDPETAL", "GOLD PETAL", "MCX:GOLDPETAL"),
+    }
+    if isinstance(states, dict):
+        for sym_key, row in rows.items():
+            px = row["ltp"]
+            alts = alias_map.get(sym_key, (sym_key,))
+            for sk, st in states.items():
+                sk_up = str(sk).strip().upper()
+                if sk_up in alts or any(a in sk_up for a in alts):
+                    _set_state_field(st, "spot", px)
+                    _set_state_field(st, "ltp", px)
+                    _set_state_field(st, "last_price", px)
+                    _set_state_field(st, "live_price", px)
+                    _set_state_field(st, "source", "EXCEL_LIVE_15M")
+                    _set_state_field(st, "feed_source", "EXCEL_FEED")
+                    if isinstance(sources, dict):
+                        sources[sk] = "EXCEL_LIVE_15M"
+    return states, sources
+
+
+
+FEED_SOURCE_MODES = ("EXCEL_FEED", "FYERS_API", "LOCAL_CACHED")
+_ACTIVE_FEED_SOURCE = "EXCEL_FEED"
+_FYERS_API_CUT = False
+
+def get_feed_source_mode() -> str:
+    global _ACTIVE_FEED_SOURCE
+    if _ACTIVE_FEED_SOURCE not in FEED_SOURCE_MODES:
+        _ACTIVE_FEED_SOURCE = "EXCEL_FEED"
+    return _ACTIVE_FEED_SOURCE
+
+def set_feed_source_mode(mode: str) -> str:
+    global _ACTIVE_FEED_SOURCE
+    m = str(mode or "").strip().upper()
+    if "EXCEL" in m:
+        _ACTIVE_FEED_SOURCE = "EXCEL_FEED"
+    elif "FYER" in m:
+        _ACTIVE_FEED_SOURCE = "FYERS_API"
+    elif "LOCAL" in m or "CACH" in m:
+        _ACTIVE_FEED_SOURCE = "LOCAL_CACHED"
+    return _ACTIVE_FEED_SOURCE
+
+def is_fyers_api_cut() -> bool:
+    return bool(_FYERS_API_CUT)
+
+def set_fyers_api_cut(cut: bool) -> bool:
+    global _FYERS_API_CUT
+    _FYERS_API_CUT = bool(cut)
+    return _FYERS_API_CUT
+
 def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
     states = []
     sources = {}
@@ -118,7 +222,8 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
     active_feed_key = get_active_feed_index()
     _recent_events_40 = get_recent_events(40)
     for key in INDEX_CONFIGS:
-        feed_on = (key == active_feed_key)
+        feed_mode = get_feed_source_mode()
+        feed_on = True if feed_mode == "EXCEL_FEED" else (key == active_feed_key)
         df, src = fetch_latest_candles(key, allow_fyers=feed_on)
         st = evaluate_index_signal(df, key).to_dict()
         live_q = (df.attrs or {}).get("live_quote") if (feed_on and hasattr(df, "attrs")) else {}
@@ -132,7 +237,7 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
         last_row = df.iloc[-1] if not df.empty else {}
         spot_now = (
             st["live_ltp"]
-            if (feed_on and src == "FYERS_LIVE_15M" and live_ltp is not None)
+            if (feed_on and src in ("FYERS_LIVE_15M", "EXCEL_LIVE_15M") and live_ltp is not None)
             else float(last_row.get("close", st["last_close"]))
         )
         st["spot_price"] = spot_now
@@ -231,6 +336,7 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
             _build_all_states._fyers_cache = {"ts": _time.monotonic(), "val": fyers_status}
         except Exception as _f_exc:
             fyers_status = _build_all_states._fyers_cache["val"] or {"connected": False, "message": str(_f_exc)}
+    states, sources = _apply_excel_live_override(states, sources)
     return states, sources, fyers_status
 
 
@@ -519,6 +625,15 @@ _LAST_SWITCH_FETCH: dict[str, float] = {}
 _SWITCH_COOLDOWN_SEC = 10.0
 
 
+
+@app.route("/api/feed/source", methods=["GET", "POST"])
+def api_feed_source():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        chosen = set_feed_source_mode(data.get("mode") or data.get("source") or "EXCEL_FEED")
+        return jsonify({"ok": True, "feed_source": chosen, "modes": list(FEED_SOURCE_MODES)})
+    return jsonify({"ok": True, "feed_source": get_feed_source_mode(), "modes": list(FEED_SOURCE_MODES)})
+
 @app.route("/api/feed/active", methods=["GET", "POST"])
 def api_feed_active():
     if request.method == "POST":
@@ -582,8 +697,126 @@ def _refresh_api_status_cache():
         _API_STATUS_CACHE["refreshing"] = False
 
 
+def _is_excel_feed_active():
+    try:
+        for fn_name in ("get_feed_source_mode", "_get_feed_source_mode", "current_feed_source"):
+            fn = globals().get(fn_name)
+            if callable(fn):
+                val = str(fn() or "").strip().upper()
+                if val:
+                    return val == "EXCEL_FEED"
+        for var_name in ("_FEED_SOURCE_MODE", "FEED_SOURCE_MODE", "ACTIVE_FEED_SOURCE"):
+            v = globals().get(var_name)
+            if isinstance(v, str) and v.strip():
+                return v.strip().upper() == "EXCEL_FEED"
+    except Exception:
+        pass
+    return True
+
+def _read_excel_ltp_map():
+    out = {}
+    try:
+        cache = globals().get("_EXCEL_LIVE_CACHE") or {}
+        rows = cache.get("EXCEL")
+        has_live_ltp = any(
+            isinstance(r, dict) and r.get("ltp") is not None and float(r.get("ltp") or 0) > 0
+            for r in (rows or [])
+        )
+        if not has_live_ltp:
+            snap_rows = _load_excel_snapshot()
+            if snap_rows:
+                rows = snap_rows
+        if not rows and isinstance(cache, dict):
+            for v in cache.values():
+                if isinstance(v, list) and v and isinstance(v[0], dict) and ("ltp" in v[0] or "symbol" in v[0]):
+                    rows = v
+                    break
+        for row in (rows or []):
+            if not isinstance(row, dict):
+                continue
+            sym = str(row.get("symbol") or row.get("index_key") or row.get("mapped_index") or "").strip().upper()
+            if "BANK" in sym:
+                key = "BANKNIFTY"
+            elif "FIN" in sym:
+                key = "FINNIFTY"
+            elif "NIFTY" in sym:
+                key = "NIFTY50"
+            elif "SENSEX" in sym:
+                key = "SENSEX"
+            elif "GOLD" in sym:
+                key = "GOLDPETAL"
+            else:
+                key = sym
+            raw_ltp = row.get("ltp")
+            if raw_ltp is None:
+                raw_ltp = row.get("price")
+            try:
+                val = float(raw_ltp)
+            except Exception:
+                val = None
+            if key and val is not None and val > 0:
+                out[key] = val
+    except Exception as exc:
+        print("[EXCEL_HOOK_ERR read]:", exc, flush=True)
+    return out
+
+def _detect_symbol_from_text(s):
+    up = str(s or "").upper()
+    if "BANKNIFTY" in up or "BANK NIFTY" in up or "NIFTYBANK" in up:
+        return "BANKNIFTY"
+    if "FINNIFTY" in up or "FIN NIFTY" in up:
+        return "FINNIFTY"
+    if "NIFTY" in up:
+        return "NIFTY50"
+    if "SENSEX" in up:
+        return "SENSEX"
+    if "GOLD" in up:
+        return "GOLDPETAL"
+    return ""
+
+def _inject_excel_into_obj(obj, ltp_map, current_sym=""):
+    price_keys = {
+        "spot", "spot_price", "live_ltp", "last_close", "ltp",
+        "last_price", "live_price", "current_price", "index_spot",
+        "spot_ltp", "tick_ltp", "last"
+    }
+    source_keys = {"source", "data_source", "feed_source", "provider", "price_source"}
+
+    if isinstance(obj, dict):
+        sym_here = (
+            _detect_symbol_from_text(obj.get("index_key"))
+            or _detect_symbol_from_text(obj.get("symbol"))
+            or _detect_symbol_from_text(obj.get("index"))
+            or _detect_symbol_from_text(obj.get("index_name"))
+            or _detect_symbol_from_text(obj.get("name"))
+            or current_sym
+        )
+        px = ltp_map.get(sym_here) if sym_here else None
+        if px is not None:
+            for k, v in list(obj.items()):
+                kl = str(k).lower()
+                if kl in price_keys:
+                    if isinstance(v, (int, float)) or v is None or (isinstance(v, str) and v.replace(".", "", 1).isdigit()):
+                        obj[k] = px
+                elif kl in source_keys:
+                    if isinstance(v, str) and v.strip():
+                        obj[k] = "EXCEL_LIVE_15M"
+        for k, v in list(obj.items()):
+            next_sym = _detect_symbol_from_text(k) or sym_here
+            _inject_excel_into_obj(v, ltp_map, next_sym)
+    elif isinstance(obj, list):
+        for item in obj:
+            _inject_excel_into_obj(item, ltp_map, current_sym)
+
 @app.route("/api/status")
 def api_status():
+    import traceback
+    try:
+        return _api_status_inner()
+    except Exception:
+        return jsonify({"error": traceback.format_exc()}), 500
+
+def _api_status_inner():
     import threading, time
     now_ts = time.monotonic()
     cached = _API_STATUS_CACHE.get("payload")
@@ -597,6 +830,13 @@ def api_status():
         resp["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
         resp["cached"] = age < _API_STATUS_TTL_SEC
         resp["stale_refreshing"] = bool(_API_STATUS_CACHE.get("refreshing"))
+        if _is_excel_feed_active():
+            try:
+                _m = _read_excel_ltp_map()
+                if _m:
+                    _inject_excel_into_obj(resp, _m)
+            except Exception as _inj_exc:
+                resp["_excel_inject_err"] = repr(_inj_exc)
         return jsonify(resp)
 
     try:
@@ -605,6 +845,13 @@ def api_status():
         if fresh is not None:
             resp = dict(fresh)
             resp["cached"] = False
+            if _is_excel_feed_active():
+                try:
+                    _m = _read_excel_ltp_map()
+                    if _m:
+                        _inject_excel_into_obj(resp, _m)
+                except Exception as _inj_exc:
+                    resp["_excel_inject_err"] = repr(_inj_exc)
             return jsonify(resp)
         return jsonify({
             "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
@@ -617,47 +864,6 @@ def api_status():
             "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
             "indices": [],
         }), 500
-def api_status():
-    import time
-    now_ts = time.monotonic()
-    cached = _API_STATUS_CACHE.get("payload")
-    if cached is not None and (now_ts - float(_API_STATUS_CACHE.get("ts") or 0.0)) < _API_STATUS_TTL_SEC:
-        resp = dict(cached)
-        resp["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
-        resp["cached"] = True
-        return jsonify(resp)
-
-    try:
-        states, sources, fyers_status = _build_all_states()
-        payload = {
-            "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
-            "fyers": fyers_status,
-            "active_feed_index": get_active_feed_index(),
-            "rules": COMMON_RULES,
-            "sources": sources,
-            "events": get_recent_events(15),
-            "indices": states,
-            "cached": False,
-        }
-        _API_STATUS_CACHE["ts"] = time.monotonic()
-        _API_STATUS_CACHE["payload"] = payload
-        return jsonify(payload)
-    except Exception as exc:
-        if cached is not None:
-            fallback = dict(cached)
-            fallback["updated_ist"] = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
-            fallback["cached"] = True
-            fallback["stale_warning"] = str(exc)
-            return jsonify(fallback)
-        return jsonify({
-            "error": str(exc),
-            "updated_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
-            "indices": [],
-        }), 500
-
-
-
-
 @app.route("/watchlist")
 def watchlist_page():
     return render_template("watchlist.html")
@@ -896,5 +1102,259 @@ def api_real_pnl_upload():
 def telemetry_gauge_page():
     return render_template("telemetry_gauge.html")
 
+
+# --- Hybrid Live Pipeline (Excel COM + FYERS API + Persistent Cache) ---
+_PIPELINE_CACHE_FILE = Path(__file__).resolve().parent / "data" / "excel_live_cache.json"
+_PIPELINE_STATE = {
+    "workbook": r"D:\Fyers one book.xlsm",
+    "sheet": "Sheet1",
+    "heartbeat": "",
+    "live_status": "WAITING",
+    "updated_at": "",
+    "updated_epoch": 0.0,
+    "items": [],
+}
+
+
+def _load_pipeline_cache() -> dict:
+    try:
+        if _PIPELINE_CACHE_FILE.exists():
+            return json.loads(_PIPELINE_CACHE_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return {}
+
+
+def _save_pipeline_cache(payload: dict) -> None:
+    try:
+        _PIPELINE_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _PIPELINE_CACHE_FILE.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+@app.route("/live-pipeline")
+def page_live_pipeline():
+    return render_template("live_pipeline.html", page_title="Hybrid Live Market Pipeline")
+
+
+@app.route("/api/live-pipeline")
+def api_live_pipeline():
+    now_ep = time.time()
+    cached = _load_pipeline_cache()
+
+    # Check FYERS auth status safely
+    fyers_connected = False
+    fyers_detail = "Token not loaded"
+    try:
+        from fyers_auth import load_access_token
+        td = load_access_token()
+        if isinstance(td, dict) and (td.get("access_token") or td.get("token")):
+            fyers_connected = True
+            fyers_detail = "FYERS access token active"
+        elif td:
+            fyers_connected = True
+            fyers_detail = "FYERS token object loaded"
+    except Exception as exc:
+        fyers_detail = f"FYERS auth check: {exc}"
+
+    live_items = _PIPELINE_STATE.get("items") or []
+    cached_items = cached.get("items") or []
+    is_fresh = (now_ep - float(_PIPELINE_STATE.get("updated_epoch") or 0.0)) <= 5.0 and len(live_items) > 0
+
+    active_items = live_items if is_fresh else cached_items
+    layer_tag = "EXCEL LIVE" if is_fresh else ("CACHED" if cached_items else "WAITING")
+
+    enriched = []
+    for it in active_items:
+        row = dict(it)
+        row["active_layer"] = layer_tag
+        enriched.append(row)
+
+    # Ensure GOLDPETAL and NIFTY50 cards always exist even before first Excel push
+    existing_syms = {str(x.get("symbol") or "").upper() for x in enriched}
+    if "GOLDPETAL" not in existing_syms:
+        enriched.insert(0, {
+            "symbol": "GOLDPETAL",
+            "category": "NEAR_FUTURE",
+            "segment": "MCX NEAR FUTURE (Active till 11:30 PM IST)",
+            "cell_ref": "Sheet1!A3",
+            "ltp": 0.0,
+            "prev_ltp": 0.0,
+            "tick_delta": 0.0,
+            "tick_count": 0,
+            "active_layer": "WAITING",
+        })
+    if "NIFTY50" not in existing_syms:
+        enriched.append({
+            "symbol": "NIFTY50",
+            "category": "INDEX",
+            "segment": "NSE SPOT (Session Closed - Opens 9:15 AM IST)",
+            "cell_ref": "Sheet1!A2",
+            "ltp": 25893.25,
+            "prev_ltp": 25893.25,
+            "tick_delta": 0.0,
+            "tick_count": 0,
+            "active_layer": "CACHED",
+        })
+
+    return jsonify({
+        "ok": True,
+        "excel": {
+            "connected": is_fresh,
+            "workbook": _PIPELINE_STATE.get("workbook") or cached.get("workbook") or r"D:\Fyers one book.xlsm",
+            "sheet": _PIPELINE_STATE.get("sheet") or cached.get("sheet") or "Sheet1",
+            "heartbeat": _PIPELINE_STATE.get("heartbeat") or cached.get("heartbeat") or "",
+            "live_status": (_PIPELINE_STATE.get("live_status") if is_fresh else "CACHED"),
+            "updated_at": _PIPELINE_STATE.get("updated_at") or cached.get("saved_at") or "",
+        },
+        "fyers": {
+            "connected": fyers_connected,
+            "detail": fyers_detail,
+        },
+        "cache": {
+            "file": str(_PIPELINE_CACHE_FILE),
+            "saved_at": cached.get("saved_at") or "",
+        },
+        "items": enriched,
+    })
+
+
+EXCEL_LIVE_DEFAULT_ITEMS = [
+    {"category": "INDEX", "symbol": "NIFTY50", "segment": "NSE:NIFTY50-INDEX (Sheet1!A2)", "ltp": 0.0, "prev_close": 0.0, "vwap": 0.0, "cell_ref": "Sheet1!A2"},
+    {"category": "NEAR_FUTURE", "symbol": "GOLDPETAL", "segment": "MCX:GOLDPETAL26DECFUT (Sheet1!A3)", "ltp": 0.0, "prev_close": 0.0, "vwap": 0.0, "cell_ref": "Sheet1!A3"},
+]
+_EXCEL_LIVE_CACHE = {
+    "EXCEL": [dict(x) for x in EXCEL_LIVE_DEFAULT_ITEMS],
+}
+_EXCEL_LIVE_META = {
+    "workbook": r"D:\Fyers one book.xlsm",
+    "sheet": "Sheet1",
+    "heartbeat": "",
+    "live_status": "WAITING",
+}
+
+
+@app.route("/excel-live", methods=["GET"])
+def excel_live_page():
+    return render_template("excel_live.html", initial_items=_EXCEL_LIVE_CACHE["EXCEL"])
+
+
+@app.route("/api/excel-live/state", methods=["GET"])
+def api_excel_live_state():
+    src = (request.args.get("source") or "EXCEL").upper()
+    if src not in _EXCEL_LIVE_CACHE:
+        src = "EXCEL"
+    return jsonify({
+        "ok": True,
+        "source": src,
+        "meta": _EXCEL_LIVE_META,
+        "items": _EXCEL_LIVE_CACHE[src],
+    })
+
+
+def _save_excel_snapshot(items):
+    try:
+        import json as _js
+        from pathlib import Path as _P
+        snap_file = _P(__file__).resolve().parent / ".excel_live_latest.json"
+        snap_file.write_text(_js.dumps({"items": items or []}), encoding="utf-8")
+    except Exception:
+        pass
+
+def _load_excel_snapshot():
+    try:
+        import json as _js
+        from pathlib import Path as _P
+        snap_file = _P(__file__).resolve().parent / ".excel_live_latest.json"
+        if snap_file.exists():
+            data = _js.loads(snap_file.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("items"), list):
+                return data["items"]
+    except Exception:
+        pass
+    return []
+
+@app.route("/api/excel-live/push", methods=["POST"])
+def api_excel_live_push():
+    body = request.get_json(silent=True) or {}
+    src = str(body.get("source") or "EXCEL").upper()
+    if src not in _EXCEL_LIVE_CACHE:
+        src = "EXCEL"
+    incoming = body.get("items") or []
+    if isinstance(incoming, list):
+        current = {str(x.get("symbol") or "").upper(): dict(x) for x in _EXCEL_LIVE_CACHE[src]}
+        for row in incoming:
+            if isinstance(row, dict) and row.get("symbol"):
+                sym = str(row["symbol"]).strip().upper()
+                merged = current.get(sym, {
+                    "category": "INDEX",
+                    "symbol": sym,
+                    "segment": "LIVE",
+                    "ltp": 0.0,
+                    "prev_close": 0.0,
+                    "vwap": 0.0,
+                    "cell_ref": "",
+                })
+                merged.update(row)
+                merged["symbol"] = sym
+                current[sym] = merged
+        ordered_syms = [x["symbol"] for x in EXCEL_LIVE_DEFAULT_ITEMS if x["symbol"] in current] + [
+            k for k in current.keys() if k not in {x["symbol"] for x in EXCEL_LIVE_DEFAULT_ITEMS}
+        ]
+        _EXCEL_LIVE_CACHE[src] = [current[k] for k in ordered_syms]
+        _save_excel_snapshot(_EXCEL_LIVE_CACHE[src])
+    for k in ("workbook", "sheet", "heartbeat", "live_status"):
+        if k in body and body[k] is not None:
+            _EXCEL_LIVE_META[k] = str(body[k])
+    if src == "EXCEL":
+        import time as _py_time
+        ts_str = _py_time.strftime("%Y-%m-%d %H:%M:%S")
+        _PIPELINE_STATE["workbook"] = str(body.get("workbook") or _PIPELINE_STATE["workbook"])
+        _PIPELINE_STATE["sheet"] = str(body.get("sheet") or _PIPELINE_STATE["sheet"])
+        _PIPELINE_STATE["heartbeat"] = str(body.get("heartbeat") or "")
+        _PIPELINE_STATE["live_status"] = str(body.get("live_status") or "LIVE")
+        _PIPELINE_STATE["updated_at"] = ts_str
+        _PIPELINE_STATE["updated_epoch"] = _py_time.time()
+        _PIPELINE_STATE["items"] = list(body.get("items") or _EXCEL_LIVE_CACHE[src])
+        _save_pipeline_cache({
+            "workbook": _PIPELINE_STATE["workbook"],
+            "sheet": _PIPELINE_STATE["sheet"],
+            "heartbeat": _PIPELINE_STATE["heartbeat"],
+            "saved_at": ts_str,
+            "items": _PIPELINE_STATE["items"],
+        })
+
+    return jsonify({
+        "ok": True,
+        "source": src,
+        "meta": _EXCEL_LIVE_META,
+        "count": len(_EXCEL_LIVE_CACHE[src]),
+        "items": _EXCEL_LIVE_CACHE[src],
+    })
+
+
+
+@app.route("/api/feed/fyers-cut", methods=["GET", "POST"])
+def api_feed_fyers_cut():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        if "cut" in data:
+            val = bool(data.get("cut"))
+        else:
+            val = not is_fyers_api_cut()
+        state = set_fyers_api_cut(val)
+        return jsonify({"ok": True, "fyers_cut": state})
+    return jsonify({"ok": True, "fyers_cut": is_fyers_api_cut()})
+
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5055, debug=False)
+    app.run(host="127.0.0.1", port=5055, debug=False, threaded=True)
+
+
+
+
+
+
+
+
+# === DIRECT EXCEL SPOT OVERRIDE IN /api/status ===
