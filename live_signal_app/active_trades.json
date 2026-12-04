@@ -1,1 +1,17 @@
-{}
+{
+  "SENSEX": {
+    "index": "SENSEX",
+    "direction": "CALL",
+    "session_date": "2026-12-03",
+    "weekday": "Thursday",
+    "entry_time": "13:30",
+    "entry_price": 83440.2,
+    "sl_price": 83057.41,
+    "target_price": 83669.87,
+    "risk_pts": 382.79,
+    "opened_at": "2026-12-03 13:54:57 IST",
+    "milestones_hit": [],
+    "max_favorable_pct": 0.02,
+    "max_adverse_pct": -0.21
+  }
+}

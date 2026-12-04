@@ -30,3 +30,13 @@ If you want to restart only Flask after a code change (without opening new windo
 
 PowerShell
 cd C:\AllIndicesBacktest\live_signal_app; ..\.venv\Scripts\python.exe app.py
+
+To start  use command below after excel file prepared.
+
+
+ cd C:\AllIndicesBacktest
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\run_app.ps1"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\.venv\Scripts\python.exe excel_live_feeder.py"
