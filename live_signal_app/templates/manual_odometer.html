@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Multi-Script Odometer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: #060b16;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .top-bar {
+      max-width: 1360px;
+      margin: 0 auto 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid rgba(186, 230, 253, 0.25);
+    }
+    .top-title { font-size: 15px; font-weight: 800; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .feed-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      font-family: monospace;
+      background: #1e293b;
+      color: #fbbf24;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .feed-pill.is-live { color: #4ade80; border-color: rgba(74, 222, 128, 0.45); }
+    .feed-pill.is-err { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
+    .btn, select, input {
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(186, 230, 253, 0.3);
+      background: #091120;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .btn { cursor: pointer; background: #13253a; }
+    .btn:hover { border-color: #34d399; }
+    .btn-primary { background: #065f46; border-color: #34d399; }
+    .slots-grid {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1120px) {
+      .slots-grid { grid-template-columns: 1fr; }
+    }
+    .odo-card {
+      border-radius: 14px;
+      background: #0d1526;
+      border: 1.5px solid rgba(186, 230, 253, 0.24);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .odo-card.alert-60 { border-color: #34d399; box-shadow: 0 0 16px rgba(52, 211, 153, 0.25); }
+    .odo-card.alert-tgt { border-color: #facc15; box-shadow: 0 0 18px rgba(250, 204, 21, 0.3); }
+    .odo-card.alert-sl { border-color: #f87171; box-shadow: 0 0 18px rgba(248, 113, 113, 0.32); }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      padding-bottom: 8px;
+    }
+    .slot-title { font-size: 13px; font-weight: 800; color: #e2e8f0; }
+    .status-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: #1e293b;
+      color: #93c5fd;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      background: #080e1a;
+      padding: 9px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field label { font-size: 10px; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
+    .field input, .field select { width: 100%; }
+    .form-btns {
+      grid-column: span 2;
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .form-btns .btn { flex: 1; }
+    .dial-box {
+      background: #070d19;
+      border: 1px solid rgba(186, 230, 253, 0.18);
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+    }
+    .pct-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .pct-pill {
+      background: #0d1628;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      padding: 4px 6px;
+    }
+    .pct-pill span { display: block; }
+    .pct-lbl { font-size: 9.5px; color: #94a3b8; }
+    .pct-num { font-size: 14px; font-weight: 800; font-family: monospace; }
+    .levels-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .lvl-cell {
+      background: #080e1a;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 8px;
+      padding: 5px 4px;
+      text-align: center;
+    }
+    .lvl-cell span { display: block; }
+    .lvl-k { font-size: 9px; color: #94a3b8; }
+    .lvl-v { font-size: 11.5px; font-weight: 800; font-family: monospace; color: #f8fafc; }
+    .bars-box {
+      background: #080e1a;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      padding: 8px;
+    }
+    .bar-lbl {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .track {
+      height: 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+    }
+    .fill-tgt {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #fde047);
+      transition: width 0.2s ease-out;
+    }
+    .fill-sl {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      transition: width 0.2s ease-out;
+    }
+    .meta-txt {
+      font-size: 11px;
+      font-family: monospace;
+      color: #cbd5e1;
+      text-align: center;
+    }
+  
+    .lvl-v.spot-up {
+      color: #4ade80 !important;
+      text-shadow: 0 0 8px rgba(74, 222, 128, 0.55);
+      transition: color 0.15s ease-out, text-shadow 0.15s ease-out;
+    }
+    .lvl-v.spot-down {
+      color: #f87171 !important;
+      text-shadow: 0 0 8px rgba(248, 113, 113, 0.55);
+      transition: color 0.15s ease-out, text-shadow 0.15s ease-out;
+    }
+
+  
+    @keyframes dialBlockShine {
+      0%, 100% {
+        stroke-width: 13px;
+        filter: brightness(1.55) drop-shadow(0 0 6px rgba(255, 255, 255, 0.75));
+      }
+      50% {
+        stroke-width: 15px;
+        filter: brightness(2.05) drop-shadow(0 0 12px rgba(250, 204, 21, 0.95));
+      }
+    }
+    .dial-seg {
+      transition: stroke-width 0.18s ease-out, filter 0.18s ease-out, opacity 0.18s ease-out;
+    }
+    .dial-seg.is-approaching {
+      stroke-width: 12.5px;
+      filter: brightness(1.5) drop-shadow(0 0 7px rgba(56, 189, 248, 0.85));
+    }
+    .dial-seg.is-passed {
+      animation: dialBlockShine 1.05s ease-in-out infinite;
+    }
+
+  
+    .neon-loader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(3, 8, 18, 0.56);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    .neon-loader-overlay.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .neon-loader-panel {
+      width: min(460px, 94vw);
+      padding: 20px 22px;
+      border-radius: 16px;
+      background: rgba(6, 14, 28, 0.52);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 28px rgba(0, 212, 255, 0.22), inset 0 0 18px rgba(56, 189, 248, 0.08);
+      text-align: center;
+    }
+    .neon-loader-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .neon-loader-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .neon-spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(34, 211, 238, 0.22);
+      border-top-color: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+      animation: neonSpin 0.75s linear infinite;
+    }
+    @keyframes neonSpin {
+      to { transform: rotate(360deg); }
+    }
+    .neon-loading-text {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #38e8ff;
+      text-shadow: 0 0 10px rgba(0, 229, 255, 0.85), 0 0 22px rgba(0, 180, 255, 0.55);
+    }
+    .neon-timer-pill {
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #a5f3fc;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(8, 47, 73, 0.45);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+    }
+    .neon-bar-track {
+      position: relative;
+      height: 24px;
+      border-radius: 999px;
+      padding: 3px;
+      background: rgba(4, 14, 28, 0.45);
+      border: 2px solid #22d3ee;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.65), inset 0 0 10px rgba(34, 211, 238, 0.28);
+      overflow: hidden;
+    }
+    .neon-bar-fill {
+      position: relative;
+      height: 100%;
+      width: 8%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #06b6d4, #22d3ee, #67e8f9);
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.95), 0 0 28px rgba(6, 182, 212, 0.65);
+      transition: width 0.18s ease-out;
+      overflow: hidden;
+    }
+    .neon-bar-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.65) 50%, transparent 80%);
+      transform: translateX(-100%);
+      animation: neonSheen 1.3s linear infinite;
+    }
+    @keyframes neonSheen {
+      100% { transform: translateX(200%); }
+    }
+    .neon-pct-readout {
+      margin-top: 10px;
+      font-family: monospace;
+      font-size: 24px;
+      font-weight: 900;
+      color: #38e8ff;
+      text-shadow: 0 0 12px rgba(0, 229, 255, 0.9), 0 0 24px rgba(0, 180, 255, 0.55);
+    }
+    .neon-sub-status {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: #bae6fd;
+      opacity: 0.9;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div class="neon-loader-overlay" id="neonSpotLoader" aria-live="polite">
+    <div class="neon-loader-panel">
+      <div class="neon-loader-head">
+        <div class="neon-loader-title-wrap">
+          <span class="neon-spinner"></span>
+          <span class="neon-loading-text">Loading...</span>
+        </div>
+        <span class="neon-timer-pill" id="neonLoaderTimer">0.0s</span>
+      </div>
+      <div class="neon-bar-track">
+        <div class="neon-bar-fill" id="neonLoaderBar"></div>
+      </div>
+      <div class="neon-pct-readout" id="neonLoaderPct">0%</div>
+      <div class="neon-sub-status" id="neonLoaderSub">Waiting for live Excel / feed spot values...</div>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="top-title">Manual Multi-Script Trade Odometer (Live Spot + Manual Levels)</div>
+    <div class="top-actions">
+      <span class="feed-pill" id="feedStatusPill">CONNECTING SPOT FEED...</span>
+      <a class="btn" href="/odometer" style="text-decoration:none;">Auto Odometer</a>
+      <a class="btn" href="/nifty50" style="text-decoration:none;">NIFTY 50</a>
+      <a class="btn" href="/" style="text-decoration:none;">Dashboard</a>
+    </div>
+  </div>
+
+  <div class="slots-grid" id="slotsGrid"></div>
+
+  <script>
+  (function () {
+    const STORAGE_KEY = "manual_odometer_slots_v1";
+    const SCRIPTS = [
+      { value: "NIFTY50", label: "NIFTY 50 (NSE: NIFTY)" },
+      { value: "BANKNIFTY", label: "BANKNIFTY (NSE)" },
+      { value: "FINNIFTY", label: "FINNIFTY (NSE)" },
+      { value: "GOLDPETAL", label: "GOLDPETAL (MCX)" },
+      { value: "GOLD", label: "GOLD (MCX)" },
+      { value: "CRUDEOIL_1", label: "CRUDEOIL Row 1 (MCX)" },
+      { value: "CRUDEOIL_2", label: "CRUDEOIL Row 2 (MCX)" },
+      { value: "GOLDM", label: "GOLDM (MCX)" },
+      { value: "MIDCPNIFTY", label: "MIDCPNIFTY" },
+      { value: "SENSEX", label: "SENSEX" }
+    ];
+
+    const DEFAULT_SLOTS = [
+      { id: 0, title: "Odometer 1", script: "NIFTY50", entry: "", sl: "", target: "" },
+      { id: 1, title: "Odometer 2", script: "BANKNIFTY", entry: "", sl: "", target: "" },
+      { id: 2, title: "Odometer 3", script: "GOLDPETAL", entry: "", sl: "", target: "" }
+    ];
+
+    function loadSavedSlots() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return DEFAULT_SLOTS.map(x => Object.assign({}, x));
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length !== 3) return DEFAULT_SLOTS.map(x => Object.assign({}, x));
+        return DEFAULT_SLOTS.map((def, i) => Object.assign({}, def, parsed[i] || {}));
+      } catch (_) {
+        return DEFAULT_SLOTS.map(x => Object.assign({}, x));
+      }
+    }
+
+    const slotsState = loadSavedSlots();
+    const liveSpots = {};
+    window.__liveSpots = liveSpots;
+
+    function saveSlots() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slotsState)); } catch (_) {}
+    }
+
+    function matchScriptSpot(scriptKey, spotsMap) {
+      const k = String(scriptKey || "").toUpperCase();
+      if (Number.isFinite(spotsMap[k]) && spotsMap[k] > 0) return spotsMap[k];
+
+      if (k === "CRUDEOIL_1" || k === "CRUDEOIL_2") {
+        if (Number.isFinite(spotsMap[k]) && spotsMap[k] > 0) return spotsMap[k];
+        if (Number.isFinite(spotsMap["CRUDEOIL"]) && spotsMap["CRUDEOIL"] > 0) return spotsMap["CRUDEOIL"];
+      }
+
+      for (const [sym, val] of Object.entries(spotsMap || {})) {
+        if (!Number.isFinite(val) || val <= 0) continue;
+        const u = String(sym || "").toUpperCase();
+        if (k === "NIFTY50" && (u === "NIFTY" || u === "NIFTY50" || (u.includes("NIFTY") && !u.includes("BANK") && !u.includes("FIN") && !u.includes("MID")))) return val;
+        if (k === "BANKNIFTY" && u.includes("BANK")) return val;
+        if (k === "FINNIFTY" && u.includes("FIN")) return val;
+        if (k === "MIDCPNIFTY" && u.includes("MID")) return val;
+        if (k === "SENSEX" && u.includes("SENSEX")) return val;
+        if (k === "GOLDPETAL" && (u === "GOLDPETAL" || u.includes("PETAL"))) return val;
+        if (k === "GOLDM" && (u === "GOLDM" || u.includes("GOLDM"))) return val;
+        if (k === "GOLD" && (u === "GOLD" || (u.includes("GOLD") && !u.includes("PETAL") && !u.includes("GOLDM")))) return val;
+        if ((k === "CRUDEOIL_1" || k === "CRUDEOIL_2") && u.includes("CRUDE")) return val;
+      }
+      return null;
+    }
+
+    function buildDialSvg() {
+      const cx = 130, cy = 114, rArc = 96, rLbl = 73;
+      const colors = [
+        "#38bdf8", "#22d3ee", "#2dd4bf", "#34d399", "#4ade80", "#84cc16",
+        "#a3e635", "#eab308", "#facc15", "#f59e0b", "#fb923c", "#f97316",
+        "#fb7185", "#f43f5e", "#e879f9", "#c084fc", "#a855f7", "#818cf8",
+        "#60a5fa", "#38bdf8", "#34d399", "#facc15", "#f97316", "#ef4444"
+      ];
+      function rad(pct) {
+        const deg = 180 - (Math.max(0, Math.min(120, pct)) / 120) * 180;
+        return (deg * Math.PI) / 180;
+      }
+      let segs = "";
+      for (let i = 0; i < 24; i++) {
+        const a0 = rad(i * 5 + 0.4), a1 = rad((i + 1) * 5 - 0.4);
+        const x1 = (cx + rArc * Math.cos(a0)).toFixed(1), y1 = (cy - rArc * Math.sin(a0)).toFixed(1);
+        const x2 = (cx + rArc * Math.cos(a1)).toFixed(1), y2 = (cy - rArc * Math.sin(a1)).toFixed(1);
+        segs += `<path class="dial-seg" data-seg-pct="${(i + 1) * 5}" d="M ${x1} ${y1} A ${rArc} ${rArc} 0 0 1 ${x2} ${y2}" fill="none" stroke="${colors[i]}" stroke-width="10" />`;
+      }
+      let labels = "";
+      for (let v = 0; v <= 120; v += 20) {
+        const a = rad(v);
+        const lx = (cx + rLbl * Math.cos(a)).toFixed(1);
+        const ly = (cy - rLbl * Math.sin(a) + 3).toFixed(1);
+        const fill = v === 60 ? "#fde047" : "#cbd5e1";
+        labels += `<text x="${lx}" y="${ly}" text-anchor="middle" fill="${fill}" font-size="9" font-weight="800" font-family="monospace">${v}</text>`;
+      }
+      const a60 = rad(60);
+      const mx = (cx + 107 * Math.cos(a60)).toFixed(1);
+      const my = (cy - 107 * Math.sin(a60)).toFixed(1);
+      return `
+        <svg viewBox="0 0 260 132" width="100%" style="max-width:260px;display:block;margin:0 auto;" aria-hidden="true">
+          <path d="M 24 114 A 106 106 0 0 1 236 114" fill="none" stroke="#94a3b8" stroke-width="3" />
+          <path d="M 34 114 A 96 96 0 0 1 226 114" fill="none" stroke="#0f172a" stroke-width="18" stroke-linecap="round" />
+          ${segs}
+          ${labels}
+          <circle cx="${mx}" cy="${my}" r="4.5" fill="#facc15" />
+          <text x="${mx}" y="${(Number(my) - 6).toFixed(1)}" text-anchor="middle" fill="#fde047" font-size="8" font-weight="800" font-family="monospace">60%</text>
+          <g data-sl-needle style="transform-origin:130px 114px;transform:rotate(-90deg);transition:transform 0.25s ease-out;">
+            <line x1="130" y1="114" x2="130" y2="30" stroke="#f87171" stroke-width="2.8" stroke-linecap="round" />
+          </g>
+          <g data-tgt-needle style="transform-origin:130px 114px;transform:rotate(-90deg);transition:transform 0.25s ease-out;">
+            <polygon points="125.5,114 134.5,114 131,20 129,20" fill="#38bdf8" stroke="#ffffff" stroke-width="0.6" />
+          </g>
+          <circle cx="130" cy="114" r="8" fill="#cbd5e1" stroke="#0f172a" stroke-width="2" />
+        </svg>
+      `;
+    }
+
+    const grid = document.getElementById("slotsGrid");
+    slotsState.forEach((slot) => {
+      const card = document.createElement("section");
+      card.className = "odo-card";
+      card.id = `manualSlot_${slot.id}`;
+      const optionsHtml = SCRIPTS.map(s => `<option value="${s.value}" ${s.value === slot.script ? "selected" : ""}>${s.label}</option>`).join("");
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="slot-title">${slot.title}</span>
+          <span class="status-badge" data-badge>ENTER LEVELS</span>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Script</label>
+            <select data-in-script>${optionsHtml}</select>
+          </div>
+          <div class="field">
+            <label>Entry Price</label>
+            <input type="number" step="0.05" placeholder="e.g. 25680" value="${slot.entry}" data-in-entry />
+          </div>
+          <div class="field">
+            <label>SL Price</label>
+            <input type="number" step="0.05" placeholder="e.g. 25630" value="${slot.sl}" data-in-sl />
+          </div>
+          <div class="field">
+            <label>Target Price</label>
+            <input type="number" step="0.05" placeholder="e.g. 25780" value="${slot.target}" data-in-target />
+          </div>
+          <div class="form-btns">
+            <button type="button" class="btn btn-primary" data-btn-apply>Apply Levels</button>
+            <button type="button" class="btn" data-btn-fill-spot>Use Spot as Entry</button>
+            <button type="button" class="btn" data-btn-clear>Clear</button>
+          </div>
+        </div>
+        <div class="dial-box">
+          ${buildDialSvg()}
+          <div class="pct-row">
+            <div class="pct-pill"><span class="pct-lbl">TARGET %</span><span class="pct-num" data-tgt-pct style="color:#34d399;">0.0%</span></div>
+            <div class="pct-pill"><span class="pct-lbl">SL RISK %</span><span class="pct-num" data-sl-pct style="color:#f87171;">0.0%</span></div>
+          </div>
+        </div>
+        <div class="levels-row">
+          <div class="lvl-cell"><span class="lvl-k">SPOT</span><span class="lvl-v" data-v-spot>-</span></div>
+          <div class="lvl-cell"><span class="lvl-k">ENTRY</span><span class="lvl-v" data-v-entry>-</span></div>
+          <div class="lvl-cell"><span class="lvl-k">SL</span><span class="lvl-v" data-v-sl>-</span></div>
+          <div class="lvl-cell"><span class="lvl-k">60% EXIT</span><span class="lvl-v" data-v-e60>-</span></div>
+          <div class="lvl-cell"><span class="lvl-k">TARGET</span><span class="lvl-v" data-v-tgt>-</span></div>
+        </div>
+        <div class="bars-box">
+          <div class="bar-lbl"><span style="color:#34d399;">Target Progress</span><span data-bar-tgt-txt>0.0%</span></div>
+          <div class="track" style="margin-bottom:8px;"><div class="fill-tgt" data-bar-tgt></div></div>
+          <div class="bar-lbl"><span style="color:#f87171;">SL Risk Progress</span><span data-bar-sl-txt>0.0%</span></div>
+          <div class="track"><div class="fill-sl" data-bar-sl></div></div>
+        </div>
+        <div class="meta-txt" data-meta>Select script and enter Entry, SL &amp; Target</div>
+      `;
+      grid.appendChild(card);
+
+      const selScript = card.querySelector("[data-in-script]");
+      const inEntry = card.querySelector("[data-in-entry]");
+      const inSl = card.querySelector("[data-in-sl]");
+      const inTarget = card.querySelector("[data-in-target]");
+
+      function commitInputs() {
+        slot.script = selScript.value;
+        slot.entry = inEntry.value.trim();
+        slot.sl = inSl.value.trim();
+        slot.target = inTarget.value.trim();
+        saveSlots();
+        renderSlot(slot);
+      }
+
+      selScript.addEventListener("change", commitInputs);
+      card.querySelector("[data-btn-apply]").addEventListener("click", commitInputs);
+      [inEntry, inSl, inTarget].forEach(inp => {
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") commitInputs(); });
+      });
+
+      card.querySelector("[data-btn-fill-spot]").addEventListener("click", () => {
+        const sp = matchScriptSpot(selScript.value, liveSpots);
+        if (Number.isFinite(sp) && sp > 0) {
+          inEntry.value = sp.toFixed(2);
+          commitInputs();
+        }
+      });
+
+      card.querySelector("[data-btn-clear]").addEventListener("click", () => {
+        inEntry.value = "";
+        inSl.value = "";
+        inTarget.value = "";
+        commitInputs();
+      });
+    });
+
+    function renderSlot(slot) {
+      const card = document.getElementById(`manualSlot_${slot.id}`);
+      if (!card) return;
+      const spot = matchScriptSpot(slot.script, liveSpots);
+      const entry = parseFloat(slot.entry);
+      const sl = parseFloat(slot.sl);
+      const target = parseFloat(slot.target);
+
+      const hasSpot = Number.isFinite(spot) && spot > 0;
+      const hasEntry = Number.isFinite(entry) && entry > 0;
+      const hasSl = Number.isFinite(sl) && sl > 0;
+      const hasTarget = Number.isFinite(target) && target > 0 && Math.abs(target - entry) > 0.001;
+
+      const spotEl = card.querySelector("[data-v-spot]");
+      if (spotEl) {
+        spotEl.textContent = hasSpot ? spot.toFixed(2) : "-";
+        const prevSpot = Number(card.dataset.prevSpot);
+        if (hasSpot && Number.isFinite(prevSpot) && prevSpot > 0) {
+          if (spot > prevSpot + 0.0001) {
+            spotEl.classList.remove("spot-down");
+            spotEl.classList.add("spot-up");
+          } else if (spot < prevSpot - 0.0001) {
+            spotEl.classList.remove("spot-up");
+            spotEl.classList.add("spot-down");
+          }
+        }
+        if (hasSpot) card.dataset.prevSpot = String(spot);
+      }
+      card.querySelector("[data-v-entry]").textContent = hasEntry ? entry.toFixed(2) : "-";
+      card.querySelector("[data-v-sl]").textContent = hasSl ? sl.toFixed(2) : "-";
+      card.querySelector("[data-v-tgt]").textContent = hasTarget ? target.toFixed(2) : "-";
+
+      const badge = card.querySelector("[data-badge]");
+      const meta = card.querySelector("[data-meta]");
+      const tgtNeedle = card.querySelector("[data-tgt-needle]");
+      const slNeedle = card.querySelector("[data-sl-needle]");
+
+      card.classList.remove("alert-60", "alert-tgt", "alert-sl");
+
+      if (!hasEntry || !hasTarget || !hasSl) {
+        const exit60Preview = (hasEntry && hasTarget) ? (entry + 0.6 * (target - entry)).toFixed(2) : "-";
+        card.querySelector("[data-v-e60]").textContent = exit60Preview;
+        card.querySelector("[data-tgt-pct]").textContent = "0.0%";
+        card.querySelector("[data-sl-pct]").textContent = "0.0%";
+        card.querySelector("[data-bar-tgt]").style.width = "0%";
+        card.querySelector("[data-bar-sl]").style.width = "0%";
+        card.querySelector("[data-bar-tgt-txt]").textContent = "0.0%";
+        card.querySelector("[data-bar-sl-txt]").textContent = "0.0%";
+        if (tgtNeedle) tgtNeedle.style.transform = "rotate(-90deg)";
+        if (slNeedle) slNeedle.style.transform = "rotate(-90deg)";
+        badge.textContent = hasSpot ? `${slot.script} SPOT LIVE` : "WAITING INPUT";
+        meta.textContent = `${slot.script} | Spot ${hasSpot ? spot.toFixed(2) : "-"} | Fill Entry, SL & Target`;
+        return;
+      }
+
+      const isShort = target < entry;
+      const dirLabel = isShort ? "PUT / SHORT" : "CALL / LONG";
+      const exit60 = entry + 0.6 * (target - entry);
+      card.querySelector("[data-v-e60]").textContent = exit60.toFixed(2);
+
+      if (!hasSpot) {
+        badge.textContent = `${dirLabel} (NO SPOT)`;
+        meta.textContent = `${slot.script} [${dirLabel}] | Waiting for live spot...`;
+        return;
+      }
+
+      const tgtSpan = Math.max(0.01, Math.abs(target - entry));
+      const slSpan = Math.max(0.01, Math.abs(sl - entry));
+      const rawT = Math.max(0, ((isShort ? (entry - spot) : (spot - entry)) / tgtSpan) * 100);
+      const rawS = Math.max(0, ((isShort ? (spot - entry) : (entry - spot)) / slSpan) * 100);
+
+      const tAngle = Math.max(-90, Math.min(125, -90 + (rawT / 100) * 180));
+      const sAngle = Math.max(-90, Math.min(125, -90 + (rawS / 100) * 180));
+
+      if (tgtNeedle) tgtNeedle.style.transform = `rotate(${tAngle.toFixed(1)}deg)`;
+      card.querySelectorAll(".dial-seg").forEach((seg) => {
+        const segPct = Number(seg.dataset.segPct || 0);
+        const diff = segPct - rawT;
+        seg.classList.remove("is-approaching", "is-passed");
+        if (rawT >= segPct) {
+          seg.classList.add("is-passed");
+        } else if (diff > 0 && diff <= 15) {
+          seg.classList.add("is-approaching");
+        }
+      });
+      if (slNeedle) slNeedle.style.transform = `rotate(${sAngle.toFixed(1)}deg)`;
+
+      card.querySelector("[data-tgt-pct]").textContent = `${rawT.toFixed(1)}%`;
+      card.querySelector("[data-sl-pct]").textContent = `${rawS.toFixed(1)}%`;
+      card.querySelector("[data-bar-tgt]").style.width = `${Math.min(100, rawT).toFixed(1)}%`;
+      card.querySelector("[data-bar-sl]").style.width = `${Math.min(100, rawS).toFixed(1)}%`;
+      card.querySelector("[data-bar-tgt-txt]").textContent = `${rawT.toFixed(1)}%`;
+      card.querySelector("[data-bar-sl-txt]").textContent = `${rawS.toFixed(1)}%`;
+
+      let statusTxt = dirLabel;
+      if (rawS >= 80) {
+        statusTxt = "SL ALERT";
+        card.classList.add("alert-sl");
+      } else if (rawT >= 100) {
+        statusTxt = "100% TARGET";
+        card.classList.add("alert-tgt");
+      } else if (rawT >= 60) {
+        statusTxt = "60% EXIT ZONE";
+        card.classList.add("alert-60");
+      }
+      badge.textContent = statusTxt;
+      meta.textContent = `${slot.script} [${isShort ? "PUT" : "LONG"}] | Spot ${spot.toFixed(2)} | 60% ${exit60.toFixed(2)} | Tgt ${target.toFixed(2)}`;
+    }
+
+    let isPolling = false;
+    async function pollLiveSpots() {
+      if (document.hidden || isPolling) return;
+      isPolling = true;
+      const pill = document.getElementById("feedStatusPill");
+      let gotData = false;
+      const ts = Date.now();
+
+      const [r1, r2] = await Promise.all([
+        fetch(`/api/excel-live/state?_ts=${ts}`, { cache: "no-store" }).catch(() => null),
+        fetch(`/api/status?_ts=${ts}`, { cache: "no-store" }).catch(() => null)
+      ]);
+
+      try {
+        if (r1 && r1.ok) {
+          const d = await r1.json();
+          const items = Array.isArray(d && d.items) ? d.items : (d && d.items && typeof d.items === "object" ? Object.values(d.items) : []);
+          let crudeIdx = 0;
+          items.forEach((it) => {
+            const sym = String((it && (it.symbol || it.index_key || it.script || it.name || it.segment)) || "").trim().toUpperCase();
+            const ltp = Number(it && (it.ltp ?? it.price ?? it.spot ?? it.spot_price ?? it.last_price));
+            if (sym && Number.isFinite(ltp) && ltp > 0) {
+              liveSpots[sym] = ltp;
+              if (sym.includes("CRUDE")) {
+                crudeIdx += 1;
+                liveSpots[`CRUDEOIL_${crudeIdx}`] = ltp;
+              }
+              gotData = true;
+            }
+          });
+        }
+      } catch (_) {}
+
+      try {
+        if (r2 && r2.ok) {
+          const d2 = await r2.json();
+          const rows = Array.isArray(d2 && d2.indices) ? d2.indices : [];
+          rows.forEach((r) => {
+            const k = String((r && (r.index_key || r.symbol)) || "").trim().toUpperCase();
+            const sp = Number(r && (r.spot_price ?? r.live_ltp ?? r.last_close));
+            if (k && Number.isFinite(sp) && sp > 0) {
+              if (!Number.isFinite(liveSpots[k])) liveSpots[k] = sp;
+              gotData = true;
+            }
+          });
+        }
+      } catch (_) {}
+
+      if (gotData) {
+        pill.textContent = "LIVE SPOT CONNECTED (250ms)";
+        pill.className = "feed-pill is-live";
+      } else {
+        pill.textContent = "WAITING FOR LIVE SPOT";
+        pill.className = "feed-pill";
+      }
+
+      slotsState.forEach(renderSlot);
+      isPolling = false;
+    }
+
+    slotsState.forEach(renderSlot);
+    pollLiveSpots();
+    setInterval(pollLiveSpots, 250);
+  })();
+  </script>
+<script>
+
+    (function () {
+      const overlay = document.getElementById("neonSpotLoader");
+      const bar = document.getElementById("neonLoaderBar");
+      const pctEl = document.getElementById("neonLoaderPct");
+      const timerEl = document.getElementById("neonLoaderTimer");
+      const subEl = document.getElementById("neonLoaderSub");
+      if (!overlay || !bar || !pctEl || !timerEl) return;
+
+      const t0 = performance.now();
+      let simPct = 12;
+      let dismissed = false;
+
+      function hasLoadedSpots() {
+        const mapObj = window.__liveSpots || (typeof liveSpots !== "undefined" ? liveSpots : {});
+        const hasMapSpot = Object.values(mapObj || {}).some((v) => Number.isFinite(Number(v)) && Number(v) > 0);
+        if (hasMapSpot) return true;
+        const spotCells = Array.from(document.querySelectorAll("[data-v-spot]"));
+        return spotCells.some((el) => {
+          const n = parseFloat((el.textContent || "").replace(/[^0-9.-]/g, ""));
+          return Number.isFinite(n) && n > 0;
+        });
+      }
+
+      function completeAndHide() {
+        if (dismissed) return;
+        dismissed = true;
+        bar.style.width = "100%";
+        pctEl.textContent = "100%";
+        if (subEl) subEl.textContent = "Live spot values loaded";
+        clearInterval(tickInterval);
+        setTimeout(() => overlay.classList.add("is-hidden"), 120);
+      }
+
+      const tickInterval = setInterval(() => {
+        if (dismissed) return;
+        const elapsedSec = (performance.now() - t0) / 1000;
+        timerEl.textContent = `${elapsedSec.toFixed(1)}s`;
+
+        if (hasLoadedSpots()) {
+          completeAndHide();
+          return;
+        }
+
+        if (simPct < 92) {
+          const step = simPct < 55 ? 8 : simPct < 80 ? 4 : 1;
+          simPct = Math.min(92, simPct + step);
+        }
+        bar.style.width = `${simPct}%`;
+        pctEl.textContent = `${Math.round(simPct)}%`;
+      }, 100);
+
+      // Also check immediately once initial poll runs
+      setTimeout(() => {
+        if (!dismissed && hasLoadedSpots()) completeAndHide();
+      }, 350);
+    })();
+
+  </script>
+</body>
+</html>

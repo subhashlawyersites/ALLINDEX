@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SuperSpeedo Odometer ? NIFTY 50 Live Console</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: radial-gradient(circle at 20% 0%, #10243e 0%, #060b16 65%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .top-bar {
+      max-width: 1380px;
+      margin: 0 auto 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(186, 230, 253, 0.25);
+    }
+    .top-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn, select, input {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(186, 230, 253, 0.35);
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .btn { cursor: pointer; }
+    .btn:hover { border-color: #34d399; background: #13253a; }
+    .dual-grid {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .popup-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1040;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+    }
+    .popup-backdrop.is-open { display: block; }
+    .gauge-card.is-big-popup {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(1080px, 95vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      z-index: 1050;
+      margin: 0;
+      border-radius: 22px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.9);
+    }
+    .gauge-card.is-big-popup .card-body {
+      grid-template-columns: 340px 1fr;
+      padding: 20px;
+      gap: 22px;
+    }
+    .card-hdr-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+      50% { box-shadow: 0 0 26px rgba(250, 204, 21, 0.65); }
+    }
+    @keyframes pulseEmerald {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+      50% { box-shadow: 0 0 22px rgba(52, 211, 153, 0.55); }
+    }
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0); }
+      50% { box-shadow: 0 0 28px rgba(248, 113, 113, 0.75); }
+    }
+    .gauge-card {
+      border-radius: 18px;
+      background: linear-gradient(155deg, rgba(15, 23, 42, 0.96), rgba(6, 11, 22, 0.99));
+      border: 1.5px solid rgba(186, 230, 253, 0.3);
+      overflow: hidden;
+    }
+    .gauge-card.alert-60 { border-color: #34d399; animation: pulseEmerald 1.6s infinite; }
+    .gauge-card.alert-tgt { border-color: #facc15; animation: pulseGold 1.1s infinite; }
+    .gauge-card.alert-sl { border-color: #f87171; animation: pulseRed 0.95s infinite; }
+    .card-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(186, 230, 253, 0.16);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .alert-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #1e293b;
+      color: #93c5fd;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .card-body {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .dial-wrap {
+      background: radial-gradient(circle at 50% 15%, rgba(30, 41, 59, 0.95), rgba(2, 6, 23, 0.92));
+      border: 2px solid rgba(226, 232, 240, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 28px rgba(0, 0, 0, 0.55);
+      border-radius: 16px;
+      padding: 10px;
+      text-align: center;
+    }
+    .digital-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .dig-box {
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: #091120;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .dig-lbl { font-size: 10px; color: #94a3b8; display: block; }
+    .dig-val { font-size: 16px; font-weight: 800; }
+    .levels-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .lvl-box {
+      padding: 7px 8px;
+      border-radius: 10px;
+      background: #0b1324;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .lvl-lbl { font-size: 10px; color: #94a3b8; display: block; }
+    .lvl-num { font-size: 13px; font-weight: 800; font-family: monospace; color: #f8fafc; }
+    .meter-box {
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      margin-bottom: 10px;
+    }
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .bar-track {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .bar-fill-tgt {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #10b981, #fde047);
+      transition: width 0.2s ease-out;
+    }
+    .bar-fill-sl {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      transition: width 0.2s ease-out;
+    }
+    .meta-line {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      font-family: monospace;
+    }
+    @media (max-width: 720px) {
+      .card-body { grid-template-columns: 1fr; }
+      .levels-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .page-loader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: rgba(6, 11, 22, 0.92);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+    .page-loader-overlay.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-spinner {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 4px solid rgba(148, 163, 184, 0.25);
+      border-top-color: #34d399;
+      animation: spinLoader 0.85s linear infinite;
+    }
+    @keyframes spinLoader { to { transform: rotate(360deg); } }
+    .loader-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+      letter-spacing: 0.02em;
+    }
+    .loader-bar-wrap {
+      width: min(320px, 80vw);
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+      border: 1px solid rgba(186, 230, 253, 0.25);
+    }
+    .loader-bar-fill {
+      height: 100%;
+      width: 15%;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      transition: width 0.25s ease;
+    }
+    .silver-rim-outer {
+      stroke: url(#silverRimGrad);
+      stroke-width: 5;
+      fill: none;
+      filter: drop-shadow(0 0 6px rgba(226, 232, 240, 0.35));
+    }
+    .silver-rim-inner {
+      stroke: rgba(148, 163, 184, 0.45);
+      stroke-width: 1.5;
+      fill: none;
+    }
+    .blk-5pct {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: transform 0.18s ease-out, filter 0.18s ease-out, opacity 0.18s ease-out;
+    }
+    .blk-5pct.is-near {
+      transform: scale(1.16);
+      filter: brightness(1.35) drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
+    }
+    .blk-5pct.is-active {
+      transform: scale(1.26);
+      filter: brightness(1.55) drop-shadow(0 0 10px rgba(253, 224, 71, 0.85));
+    }
+    .dial-num-20 {
+      font-size: 9.5px;
+      font-weight: 800;
+      fill: #e2e8f0;
+      font-family: monospace;
+    }
+    .dial-num-60 { fill: #fde047; font-size: 10.5px; }
+    .traffic-light-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.9);
+      border: 1px solid rgba(186, 230, 253, 0.28);
+    }
+    .tl-lamps { display: inline-flex; align-items: center; gap: 5px; }
+    .tl-lamp {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      opacity: 0.22;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      transition: opacity 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .tl-lamp.red { background: #ef4444; }
+    .tl-lamp.amber { background: #f59e0b; }
+    .tl-lamp.green { background: #22c55e; }
+    .tl-lamp.is-on.red { opacity: 1; transform: scale(1.12); box-shadow: 0 0 10px #ef4444; }
+    .tl-lamp.is-on.amber { opacity: 1; transform: scale(1.12); box-shadow: 0 0 10px #f59e0b; }
+    .tl-lamp.is-on.green { opacity: 1; transform: scale(1.12); box-shadow: 0 0 10px #22c55e; }
+    .tl-status-text {
+      font-size: 11px;
+      font-weight: 800;
+      font-family: monospace;
+      color: #e2e8f0;
+      letter-spacing: 0.02em;
+    }
+    @keyframes spotBlinkUp {
+      0%, 100% { opacity: 1; transform: scale(1); text-shadow: 0 0 0 transparent; }
+      50% { opacity: 0.35; transform: scale(1.06); text-shadow: 0 0 12px #22c55e; }
+    }
+    @keyframes spotBlinkDown {
+      0%, 100% { opacity: 1; transform: scale(1); text-shadow: 0 0 0 transparent; }
+      50% { opacity: 0.35; transform: scale(1.06); text-shadow: 0 0 12px #ef4444; }
+    }
+    @keyframes spotBlinkAmber {
+      0%, 100% { opacity: 1; text-shadow: 0 0 0 transparent; }
+      50% { opacity: 0.45; text-shadow: 0 0 10px #f59e0b; }
+    }
+    @keyframes spotBlinkOffline {
+      0%, 100% { opacity: 1; text-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }
+      50% { opacity: 0.18; text-shadow: none; }
+    }
+    .lvl-num.spot-blink-up { display: inline-block; color: #4ade80 !important; animation: spotBlinkUp 0.55s ease-in-out 2; }
+    .lvl-num.spot-blink-down { display: inline-block; color: #f87171 !important; animation: spotBlinkDown 0.55s ease-in-out 2; }
+    .lvl-num.spot-blink-amber { display: inline-block; color: #fbbf24 !important; animation: spotBlinkAmber 0.9s ease-in-out infinite; }
+    .lvl-num.spot-blink-offline { display: inline-block; color: #f87171 !important; animation: spotBlinkOffline 0.65s ease-in-out infinite; }
+    .diag-panel {
+      display: none;
+      max-width: 1120px;
+      margin: 0 auto 16px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+    .diag-panel.is-open { display: block; }
+    .diag-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+    .diag-list { display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-family: monospace; }
+    .diag-item { padding: 8px 10px; border-radius: 8px; background: rgba(2, 6, 23, 0.8); border-left: 4px solid #94a3b8; }
+    .diag-item.ok { border-left-color: #22c55e; color: #dcfce7; }
+    .diag-item.warn { border-left-color: #f59e0b; color: #fef3c7; }
+    .diag-item.fail { border-left-color: #ef4444; color: #fee2e2; }
+    .diag-fix { margin-top: 4px; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; font-size: 12px; color: #cbd5e1; }
+    @keyframes odoSpinRing { to { transform: rotate(360deg); } }
+    @keyframes odoShimmerSweep {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .odo-val-spinner {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      margin-left: 6px;
+      vertical-align: -2px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      border-top-color: #38bdf8;
+      border-right-color: #c084fc;
+      border-bottom-color: #22c55e;
+      border-left-color: #facc15;
+      animation: odoSpinRing 0.75s linear infinite;
+    }
+    .odo-btn-spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      vertical-align: -2px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-top-color: #facc15;
+      border-right-color: #38bdf8;
+      border-bottom-color: #f472b6;
+      animation: odoSpinRing 0.7s linear infinite;
+    }
+    .odo-val-skeleton {
+      background: linear-gradient(
+        90deg,
+        rgba(56, 189, 248, 0.12) 20%,
+        rgba(192, 132, 252, 0.28) 45%,
+        rgba(34, 197, 94, 0.22) 70%,
+        rgba(56, 189, 248, 0.12) 95%
+      ) !important;
+      background-size: 240% 100% !important;
+      animation: odoShimmerSweep 1.3s linear infinite !important;
+      border-radius: 6px;
+    }
+    .btn.is-busy-locked { opacity: 0.72; cursor: wait; }
+    @media (prefers-reduced-motion: reduce) {
+      .odo-val-spinner, .odo-btn-spinner, .odo-val-skeleton { animation: none !important; }
+    }
+  
+  </style>
+<style id="neonSpotLoaderStyle">
+  #neonSpotLoader.neon-loader-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(3, 8, 18, 0.52);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+  }
+  #neonSpotLoader.neon-loader-overlay.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  #neonSpotLoader .neon-loader-panel {
+    width: min(440px, 92vw);
+    padding: 18px 20px;
+    border-radius: 16px;
+    background: rgba(6, 14, 28, 0.55);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    box-shadow: 0 0 26px rgba(0, 212, 255, 0.22), inset 0 0 16px rgba(56, 189, 248, 0.08);
+    text-align: center;
+  }
+  #neonSpotLoader .neon-loader-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  #neonSpotLoader .neon-loader-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  #neonSpotLoader .neon-spinner {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(34, 211, 238, 0.22);
+    border-top-color: #22d3ee;
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.8);
+    animation: neonSpotSpin 0.75s linear infinite;
+  }
+  @keyframes neonSpotSpin {
+    to { transform: rotate(360deg); }
+  }
+  #neonSpotLoader .neon-loading-text {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #38e8ff;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.85), 0 0 22px rgba(0, 180, 255, 0.55);
+  }
+  #neonSpotLoader .neon-timer-pill {
+    font-family: monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #a5f3fc;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(8, 47, 73, 0.45);
+    border: 1px solid rgba(34, 211, 238, 0.4);
+  }
+  #neonSpotLoader .neon-bar-track {
+    position: relative;
+    height: 24px;
+    border-radius: 999px;
+    padding: 3px;
+    background: rgba(4, 14, 28, 0.45);
+    border: 2px solid #22d3ee;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.65), inset 0 0 10px rgba(34, 211, 238, 0.28);
+    overflow: hidden;
+  }
+  #neonSpotLoader .neon-bar-fill {
+    position: relative;
+    height: 100%;
+    width: 8%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #06b6d4, #22d3ee, #67e8f9);
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.95), 0 0 28px rgba(6, 182, 212, 0.65);
+    transition: width 0.18s ease-out;
+    overflow: hidden;
+  }
+  #neonSpotLoader .neon-bar-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.65) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: neonSpotSheen 1.3s linear infinite;
+  }
+  @keyframes neonSpotSheen {
+    100% { transform: translateX(200%); }
+  }
+  #neonSpotLoader .neon-pct-readout {
+    margin-top: 10px;
+    font-family: monospace;
+    font-size: 24px;
+    font-weight: 900;
+    color: #38e8ff;
+    text-shadow: 0 0 12px rgba(0, 229, 255, 0.9), 0 0 24px rgba(0, 180, 255, 0.55);
+  }
+  #neonSpotLoader .neon-sub-status {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: #bae6fd;
+    opacity: 0.9;
+  }
+</style>
+</head>
+<body>
+<div class="neon-loader-overlay" id="neonSpotLoader" aria-live="polite">
+  <div class="neon-loader-panel">
+    <div class="neon-loader-head">
+      <div class="neon-loader-title-wrap">
+        <span class="neon-spinner"></span>
+        <span class="neon-loading-text">Loading...</span>
+      </div>
+      <span class="neon-timer-pill" id="neonLoaderTimer">0.0s</span>
+    </div>
+    <div class="neon-bar-track">
+      <div class="neon-bar-fill" id="neonLoaderBar"></div>
+    </div>
+    <div class="neon-pct-readout" id="neonLoaderPct">0%</div>
+    <div class="neon-sub-status" id="neonLoaderSub">Waiting for live Excel / feed spot values...</div>
+  </div>
+</div>
+<div class="page-loader-overlay" id="pageLoaderOverlay" aria-live="polite">
+    <div class="loader-spinner" aria-hidden="true"></div>
+    <div class="loader-label" id="pageLoaderText">Loading NIFTY 50 odometer values...</div>
+    <div class="loader-bar-wrap"><div class="loader-bar-fill" id="pageLoaderBar"></div></div>
+  </div>
+
+  <div class="top-bar">
+    <div class="top-title">SuperSpeedo Odometer ? NIFTY 50 Card Telemetry</div>
+    <div class="top-controls">
+      <div class="traffic-light-group" id="connTrafficLight" title="Connection Status (Red: Offline, Amber: Connecting/Sim, Green: Live)">
+        <span class="tl-lamps" aria-hidden="true">
+          <span class="tl-lamp red" id="tlRedLamp"></span>
+          <span class="tl-lamp amber" id="tlAmberLamp"></span>
+          <span class="tl-lamp green" id="tlGreenLamp"></span>
+        </span>
+        <span class="tl-status-text" id="tlStatusText">CONNECTING</span>
+      </div>
+      <label style="font-size:12px;">Index:
+        <select id="idxSel">
+          <option value="NIFTY50" selected>NIFTY50</option>
+          <option value="BANKNIFTY">BANKNIFTY</option>
+          <option value="FINNIFTY">FINNIFTY</option>
+          <option value="MIDCPNIFTY">MIDCPNIFTY</option>
+          <option value="SENSEX">SENSEX</option>
+        </select>
+      </label>
+      <label style="font-size:12px;">Mode:
+        <select id="modeSel">
+          <option value="AUTO" selected>Auto (Card + Sim Fallback)</option>
+          <option value="LIVE_ONLY">Card Feed Only</option>
+          <option value="SIM">30m Simulation</option>
+        </select>
+      </label>
+      <select id="profileSel">
+        <option value="30M_MULTI" selected>30m Multi-Event</option>
+        <option value="10M_SCALP">10m Fast Scalp</option>
+        <option value="SL_REBOUND">SL &amp; Rebound</option>
+      </select>
+      <select id="speedSel">
+        <option value="1">1x</option>
+        <option value="10">10x</option>
+        <option value="60" selected>60x</option>
+        <option value="120">120x</option>
+      </select>
+      <button type="button" class="btn" id="startSimBtn">Run Sim</button>
+      <button type="button" class="btn" id="stopSimBtn">Stop Sim</button>
+      <button type="button" class="btn" id="testNeedleBtn">Test Needle</button>
+      <button type="button" class="btn" id="testConnBtn">Test Connection</button>
+      <a class="btn" href="/nifty50" style="text-decoration:none;">NIFTY 50 Card</a>
+      <a class="btn" href="/" style="text-decoration:none;">Back to Dashboard</a>
+    </div>
+  </div>
+
+  <div class="diag-panel" id="connDiagPanel" aria-live="polite">
+    <div class="diag-hdr">
+      <span id="connDiagSummary">Connection Diagnostic Report</span>
+      <button type="button" class="btn" id="closeConnDiagBtn">Close Report</button>
+    </div>
+    <div class="diag-list" id="connDiagList"></div>
+  </div>
+
+  <div class="dual-grid" id="dualGaugeGrid"></div>
+
+  <script>
+  (function () {
+    const PROFILES = {
+      "30M_MULTI": [
+        { t: 0, tp: 0, sp: 0 },
+        { t: 0.25, tp: 38, sp: 10 },
+        { t: 0.50, tp: 64, sp: 6 },
+        { t: 0.75, tp: 102, sp: 0 },
+        { t: 1.00, tp: 135, sp: 0 }
+      ],
+      "10M_SCALP": [
+        { t: 0, tp: 15, sp: 5 },
+        { t: 0.45, tp: 65, sp: 12 },
+        { t: 0.80, tp: 105, sp: 0 },
+        { t: 1.00, tp: 125, sp: 0 }
+      ],
+      "SL_REBOUND": [
+        { t: 0, tp: 10, sp: 15 },
+        { t: 0.45, tp: 5, sp: 84 },
+        { t: 0.75, tp: 62, sp: 20 },
+        { t: 1.00, tp: 110, sp: 0 }
+      ]
+    };
+
+    const grid = document.getElementById("dualGaugeGrid");
+    const cardsSpec = [
+      { id: "gaugePrimary", title: "Gauge A ? Primary Trade & Target Exit Odometer" },
+      { id: "gaugeSecondary", title: "Gauge B ? Synchronized Risk, SL & Exit Odometer" }
+    ];
+
+    function buildCard(spec) {
+      const el = document.createElement("section");
+      el.className = "gauge-card";
+      el.id = spec.id;
+      el.innerHTML = `
+        <div class="card-hdr">
+          <span>${spec.title}</span>
+          <div class="card-hdr-right">
+            <span class="alert-pill" data-alert-pill>STANDBY</span>
+            <button type="button" class="btn" data-expand-btn>Big View</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="dial-wrap">
+            <svg viewBox="0 0 280 156" width="100%" aria-hidden="true">
+              <defs>
+                <linearGradient id="silverRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f8fafc" />
+                  <stop offset="25%" stop-color="#94a3b8" />
+                  <stop offset="50%" stop-color="#ffffff" />
+                  <stop offset="75%" stop-color="#64748b" />
+                  <stop offset="100%" stop-color="#e2e8f0" />
+                </linearGradient>
+                <radialGradient id="silverHubGrad" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="55%" stop-color="#cbd5e1" />
+                  <stop offset="100%" stop-color="#334155" />
+                </radialGradient>
+              </defs>
+              <path class="silver-rim-outer" d="M 20 128 A 120 120 0 0 1 260 128" />
+              <path d="M 32 128 A 108 108 0 0 1 248 128" fill="none" stroke="#0f172a" stroke-width="22" stroke-linecap="round" />
+              <path class="silver-rim-inner" d="M 44 128 A 96 96 0 0 1 236 128" />
+              <g data-dial-5pct-blocks></g>
+              <g data-dial-20-labels></g>
+              <g data-dial-60-marker></g>
+              <g data-sl-needle style="transform-origin:140px 128px;transform:rotate(-90deg);">
+                <line x1="140" y1="128" x2="140" y2="34" stroke="#f87171" stroke-width="3.2" stroke-linecap="round" />
+              </g>
+              <g data-tgt-needle style="transform-origin:140px 128px;transform:rotate(-90deg);">
+                <polygon points="134.5,128 145.5,128 141.2,24 138.8,24" fill="#38bdf8" stroke="#ffffff" stroke-width="0.7" />
+              </g>
+              <circle cx="140" cy="128" r="9.5" fill="url(#silverHubGrad)" stroke="#0f172a" stroke-width="2" />
+            </svg>
+            <div class="digital-row">
+              <div class="dig-box">
+                <span class="dig-lbl">TGT %</span>
+                <span class="dig-val" data-tgt-pct style="color:#34d399;">0.0%</span>
+              </div>
+              <div class="dig-box">
+                <span class="dig-lbl">SL %</span>
+                <span class="dig-val" data-sl-pct style="color:#f87171;">0.0%</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="levels-grid">
+              <div class="lvl-box"><span class="lvl-lbl">SPOT</span><span class="lvl-num" data-lvl-spot>-</span></div>
+              <div class="lvl-box"><span class="lvl-lbl">ENTRY</span><span class="lvl-num" data-lvl-entry>-</span></div>
+              <div class="lvl-box"><span class="lvl-lbl">SL</span><span class="lvl-num" data-lvl-sl>-</span></div>
+              <div class="lvl-box"><span class="lvl-lbl">60% EXIT</span><span class="lvl-num" data-lvl-e60>-</span></div>
+              <div class="lvl-box"><span class="lvl-lbl">100% EXIT</span><span class="lvl-num" data-lvl-e100>-</span></div>
+            </div>
+            <div class="meter-box">
+              <div class="meter-head">
+                <span style="color:#34d399;">Target Progress (0?100% Core + Ext)</span>
+                <span data-tgt-bar-txt>0.0%</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill-tgt" data-tgt-bar></div></div>
+              <div class="meter-head" style="margin-top:8px;">
+                <span style="color:#f87171;">SL Risk Progress</span>
+                <span data-sl-bar-txt>0.0%</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill-sl" data-sl-bar></div></div>
+            </div>
+            <div class="meta-line" data-meta-line>Waiting for NIFTY 50 card state...</div>
+          </div>
+        </div>
+      `;
+      return el;
+    }
+
+    cardsSpec.forEach(s => grid.appendChild(buildCard(s)));
+
+    let simTimer = null;
+    let simProgress = 0;
+    let latestCardState = null;
+    let lastRenderKey = "";
+    let pageLoadedOnce = false;
+    let loaderPct = 15;
+    let isTestingConn = false;
+    let isPollInFlight = false;
+    let prevSpotForBlink = null;
+    let lastConnStateForBlink = "amber";
+
+    const loaderOverlay = document.getElementById("pageLoaderOverlay");
+    const loaderBar = document.getElementById("pageLoaderBar");
+    const loaderText = document.getElementById("pageLoaderText");
+    const tlRed = document.getElementById("tlRedLamp");
+    const tlAmber = document.getElementById("tlAmberLamp");
+    const tlGreen = document.getElementById("tlGreenLamp");
+    const tlText = document.getElementById("tlStatusText");
+    const diagPanel = document.getElementById("connDiagPanel");
+    const diagList = document.getElementById("connDiagList");
+    const diagSummary = document.getElementById("connDiagSummary");
+
+    function setLoaderProgress(pct, msg) {
+      if (pageLoadedOnce) return;
+      loaderPct = Math.max(loaderPct, Math.min(95, pct));
+      if (loaderBar) loaderBar.style.width = loaderPct + "%";
+      if (loaderText && msg) loaderText.textContent = msg;
+    }
+
+    function hidePageLoader() {
+      if (pageLoadedOnce) return;
+      pageLoadedOnce = true;
+      if (loaderBar) loaderBar.style.width = "100%";
+      if (loaderText) loaderText.textContent = "Odometer ready";
+      setTimeout(() => {
+        if (loaderOverlay) loaderOverlay.classList.add("is-hidden");
+      }, 180);
+    }
+
+    const progTicker = setInterval(() => {
+      if (pageLoadedOnce) { clearInterval(progTicker); return; }
+      setLoaderProgress(loaderPct + 14, "Syncing from NIFTY 50 card...");
+    }, 350);
+
+    setTimeout(() => {
+      clearInterval(progTicker);
+      hidePageLoader();
+    }, 5000);
+
+    function setValuesLoading(isLoading) {
+      if (grid) {
+        if (isLoading) grid.setAttribute("aria-busy", "true");
+        else grid.removeAttribute("aria-busy");
+      }
+      document.querySelectorAll("[data-alert-pill]").forEach((el) => {
+        if (!el) return;
+        if (isLoading) {
+          el.classList.add("odo-val-skeleton");
+          if (!el.querySelector(".odo-val-spinner")) {
+            const sp = document.createElement("span");
+            sp.className = "odo-val-spinner";
+            sp.setAttribute("aria-hidden", "true");
+            el.appendChild(sp);
+          }
+        } else {
+          el.classList.remove("odo-val-skeleton");
+          el.querySelectorAll(".odo-val-spinner").forEach((n) => n.remove());
+        }
+      });
+    }
+
+    function setActionButtonBusy(btn, busy, labelText) {
+      if (!btn) return;
+      if (busy) {
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.classList.add("is-busy-locked");
+        btn.setAttribute("aria-busy", "true");
+        btn.disabled = true;
+        btn.innerHTML = `<span class="odo-btn-spinner" aria-hidden="true"></span>${labelText || "Testing..."}`;
+      } else {
+        btn.classList.remove("is-busy-locked");
+        btn.removeAttribute("aria-busy");
+        btn.disabled = false;
+        if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+      }
+    }
+
+    function buildDialDecorations(card) {
+      const blockGroup = card.querySelector("[data-dial-5pct-blocks]");
+      const labelGroup = card.querySelector("[data-dial-20-labels]");
+      const m60Group = card.querySelector("[data-dial-60-marker]");
+      const cx = 140, cy = 128, rBlock = 108, rLbl = 82, rM60 = 120;
+      const maxPct = 120, stepPct = 5, totalSteps = maxPct / stepPct;
+
+      function pctToRad(pct) {
+        const clamped = Math.max(0, Math.min(maxPct, pct));
+        const deg = 180 - (clamped / maxPct) * 180;
+        return (deg * Math.PI) / 180;
+      }
+
+      if (blockGroup && !blockGroup.dataset.built) {
+        blockGroup.dataset.built = "1";
+        const colors = [
+          "#38bdf8", "#22d3ee", "#2dd4bf", "#34d399", "#4ade80", "#84cc16",
+          "#a3e635", "#eab308", "#facc15", "#f59e0b", "#fb923c", "#f97316",
+          "#fb7185", "#f43f5e", "#e879f9", "#c084fc", "#a855f7", "#818cf8",
+          "#60a5fa", "#38bdf8", "#34d399", "#facc15", "#f97316", "#ef4444"
+        ];
+        for (let i = 0; i < totalSteps; i++) {
+          const p0 = i * stepPct, p1 = (i + 1) * stepPct;
+          const a0 = pctToRad(p0 + 0.4), a1 = pctToRad(p1 - 0.4);
+          const x1 = cx + rBlock * Math.cos(a0), y1 = cy - rBlock * Math.sin(a0);
+          const x2 = cx + rBlock * Math.cos(a1), y2 = cy - rBlock * Math.sin(a1);
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rBlock} ${rBlock} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", colors[i % colors.length]);
+          path.setAttribute("stroke-width", "12");
+          path.setAttribute("stroke-linecap", "butt");
+          path.setAttribute("class", "blk-5pct");
+          path.dataset.blockPct = String(p1);
+          blockGroup.appendChild(path);
+        }
+      }
+
+      if (labelGroup && !labelGroup.dataset.built) {
+        labelGroup.dataset.built = "1";
+        for (let v = 0; v <= 120; v += 20) {
+          const rad = pctToRad(v);
+          const lx = cx + rLbl * Math.cos(rad);
+          const ly = cy - rLbl * Math.sin(rad) + 3;
+          const txtEl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          txtEl.setAttribute("x", lx.toFixed(1));
+          txtEl.setAttribute("y", ly.toFixed(1));
+          txtEl.setAttribute("text-anchor", "middle");
+          txtEl.setAttribute("class", v === 60 ? "dial-num-20 dial-num-60" : "dial-num-20");
+          txtEl.textContent = String(v);
+          labelGroup.appendChild(txtEl);
+        }
+      }
+
+      if (m60Group && !m60Group.dataset.built) {
+        m60Group.dataset.built = "1";
+        const rad60 = pctToRad(60);
+        const mx = cx + rM60 * Math.cos(rad60);
+        const my = cy - rM60 * Math.sin(rad60);
+        const badge = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        badge.innerHTML = `
+          <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="6" fill="#facc15" stroke="#0f172a" stroke-width="1.8" />
+          <text x="${mx.toFixed(1)}" y="${(my - 9).toFixed(1)}" text-anchor="middle" fill="#fde047" font-size="9" font-weight="800" font-family="monospace">60% EXIT</text>
+        `;
+        m60Group.appendChild(badge);
+      }
+    }
+
+    document.querySelectorAll(".gauge-card").forEach(buildDialDecorations);
+
+    // Build single atomic state directly from NIFTY50 / index card row (no synthetic level overrides on live cards)
+    function buildCardSignal(raw, fallbackSym) {
+      if (!raw || typeof raw !== "object") return null;
+      const symbol = String(raw.symbol || fallbackSym || document.getElementById("idxSel").value || "NIFTY50").trim().toUpperCase();
+      const spot = Number(raw.spot ?? raw.live_ltp ?? raw.ltp ?? raw.price ?? raw.spot_price ?? raw.last_close);
+      if (!Number.isFinite(spot) || spot <= 0) return null;
+
+      const status = String(raw.status || raw.signal_status || "").toUpperCase().trim();
+      const entryRaw = Number(raw.entry_price ?? raw.entry);
+      const targetRaw = Number(raw.target_price ?? raw.target);
+      const slRaw = Number(raw.stop_price ?? raw.sl);
+
+      const hasEntry = Number.isFinite(entryRaw) && entryRaw > 0;
+      const hasTarget = Number.isFinite(targetRaw) && targetRaw > 0;
+      const hasSl = Number.isFinite(slRaw) && slRaw > 0;
+
+      if (!raw._sim && !hasEntry && (status === "WATCHING" || status.includes("NO SIGNAL"))) {
+        return {
+          symbol,
+          noSignal: true,
+          status: status || "WATCHING",
+          dir: "NONE",
+          isShort: false,
+          spot,
+          entry: null,
+          target: null,
+          sl: null,
+          exit60: null,
+          exit100: null,
+          rawT: 0,
+          rawS: 0,
+          alertText: "WATCHING (NO SIGNAL)",
+          alertClass: ""
+        };
+      }
+
+      let dir = String(raw.direction || raw.signal_dir || "").toUpperCase().trim();
+      if (!dir || dir === "NONE") {
+        if (status.includes("PUT") || status.includes("SHORT") || status.includes("SELL")) dir = "PUT";
+        else if (status.includes("CALL") || status.includes("LONG") || status.includes("BUY")) dir = "LONG";
+        else if (hasTarget && hasEntry && Math.abs(targetRaw - entryRaw) > 0.1) dir = targetRaw < entryRaw ? "PUT" : "LONG";
+        else dir = "LONG";
+      }
+
+      const isShort = dir === "PUT" || dir === "SHORT" || dir === "SELL";
+      const entry = hasEntry ? entryRaw : Number((isShort ? spot + 20 : spot - 20).toFixed(2));
+      const target = hasTarget ? targetRaw : Number((isShort ? entry - 100 : entry + 100).toFixed(2));
+      const sl = hasSl ? slRaw : Number((isShort ? entry + 50 : entry - 50).toFixed(2));
+
+      const exit60 = Number((entry + 0.6 * (target - entry)).toFixed(2));
+      const exit100 = Number(target.toFixed(2));
+      const tgtSpan = Math.max(0.01, Math.abs(target - entry));
+      const slSpan = Math.max(0.01, Math.abs(sl - entry));
+
+      const rawT = Math.max(0, ((isShort ? (entry - spot) : (spot - entry)) / tgtSpan) * 100);
+      const rawS = Math.max(0, ((isShort ? (spot - entry) : (entry - spot)) / slSpan) * 100);
+
+      let alertText = status || "ACTIVE MONITORING";
+      let alertClass = "";
+      if (rawS >= 80) {
+        alertText = "SL EXIT ALERT";
+        alertClass = "alert-sl";
+      } else if (rawT >= 100) {
+        alertText = "100% TARGET EXIT";
+        alertClass = "alert-tgt";
+      } else if (rawT >= 60) {
+        alertText = "60% EXIT ZONE";
+        alertClass = "alert-60";
+      } else if (status.startsWith("CONFIRMED") || status.startsWith("ARMED")) {
+        alertText = `${status} (${dir})`;
+      }
+
+      return {
+        symbol,
+        noSignal: false,
+        status: status || "ACTIVE",
+        dir,
+        isShort,
+        spot,
+        entry,
+        target,
+        sl,
+        exit60,
+        exit100,
+        rawT,
+        rawS,
+        alertText,
+        alertClass
+      };
+    }
+
+    function renderAll(sig) {
+      if (!sig) return;
+      const spotNum = Number(sig.spot);
+      const entryNum = Number(sig.entry);
+      const targetNum = Number(sig.target);
+      const slNum = Number(sig.sl);
+      const rawTNum = Number(sig.rawT || 0);
+      const rawSNum = Number(sig.rawS || 0);
+
+      const key = [
+        sig.symbol || "",
+        sig.noSignal ? "NOSIG" : "SIG",
+        sig.status || "",
+        sig.dir || "",
+        Number.isFinite(spotNum) ? spotNum.toFixed(2) : "-",
+        Number.isFinite(entryNum) ? entryNum.toFixed(2) : "-",
+        Number.isFinite(targetNum) ? targetNum.toFixed(2) : "-",
+        Number.isFinite(slNum) ? slNum.toFixed(2) : "-",
+        rawTNum.toFixed(1),
+        rawSNum.toFixed(1),
+        sig.alertText || ""
+      ].join("|");
+
+      if (key === lastRenderKey) return;
+      lastRenderKey = key;
+
+      setValuesLoading(false);
+      clearInterval(progTicker);
+      hidePageLoader();
+
+      if (sig.noSignal) {
+        document.querySelectorAll(".gauge-card").forEach((card) => {
+          buildDialDecorations(card);
+          card.classList.remove("alert-60", "alert-tgt", "alert-sl");
+          const pill = card.querySelector("[data-alert-pill]");
+          if (pill) pill.textContent = sig.alertText || "WATCHING (NO SIGNAL)";
+          card.dataset.baseTAngle = "-90.00";
+          card.dataset.baseSAngle = "-90.00";
+          card.dataset.targetTAngle = "-90.00";
+          card.dataset.targetSAngle = "-90.00";
+          const tpEl = card.querySelector("[data-tgt-pct]");
+          const spEl = card.querySelector("[data-sl-pct]");
+          if (tpEl) tpEl.textContent = "-";
+          if (spEl) spEl.textContent = "-";
+          const spotEl = card.querySelector("[data-lvl-spot]");
+          if (spotEl && Number.isFinite(spotNum)) spotEl.textContent = spotNum.toFixed(2);
+          ["[data-lvl-entry]", "[data-lvl-sl]", "[data-lvl-e60]", "[data-lvl-e100]"].forEach((sel) => {
+            const el = card.querySelector(sel);
+            if (el) el.textContent = "-";
+          });
+          const tBar = card.querySelector("[data-tgt-bar]");
+          const sBar = card.querySelector("[data-sl-bar]");
+          if (tBar) tBar.style.width = "0%";
+          if (sBar) sBar.style.width = "0%";
+          const tTxt = card.querySelector("[data-tgt-bar-txt]");
+          const sTxt = card.querySelector("[data-sl-bar-txt]");
+          if (tTxt) tTxt.textContent = "0.0%";
+          if (sTxt) sTxt.textContent = "0.0%";
+          const metaEl = card.querySelector("[data-meta-line]");
+          if (metaEl && Number.isFinite(spotNum)) {
+            metaEl.textContent = `${sig.symbol} [WATCHING - NO SIGNAL] | Spot ${spotNum.toFixed(2)} | Entry - | SL - | 60% - | Tgt -`;
+          }
+          const blockGroup = card.querySelector("[data-dial-5pct-blocks]");
+          if (blockGroup) blockGroup.querySelectorAll(".blk-5pct").forEach((blk) => blk.classList.remove("is-near", "is-active"));
+        });
+        return;
+      }
+
+      const tAngle = Math.max(-90, Math.min(125, -90 + (rawTNum / 100) * 180));
+      const sAngle = Math.max(-90, Math.min(125, -90 + (rawSNum / 100) * 180));
+      const tBar = Math.max(0, Math.min(100, rawTNum));
+      const sBar = Math.max(0, Math.min(100, rawSNum));
+
+      document.querySelectorAll(".gauge-card").forEach((card) => {
+        buildDialDecorations(card);
+        card.classList.remove("alert-60", "alert-tgt", "alert-sl");
+        if (sig.alertClass) card.classList.add(sig.alertClass);
+
+        const pill = card.querySelector("[data-alert-pill]");
+        if (pill) pill.textContent = sig.alertText;
+
+        card.dataset.baseTAngle = tAngle.toFixed(2);
+        card.dataset.baseSAngle = sAngle.toFixed(2);
+        card.dataset.targetTAngle = tAngle.toFixed(2);
+        card.dataset.targetSAngle = sAngle.toFixed(2);
+
+        const tpEl = card.querySelector("[data-tgt-pct]");
+        const spEl = card.querySelector("[data-sl-pct]");
+        if (tpEl) tpEl.textContent = `${rawTNum.toFixed(1)}%`;
+        if (spEl) spEl.textContent = `${rawSNum.toFixed(1)}%`;
+
+        const spotEl = card.querySelector("[data-lvl-spot]");
+        const entryEl = card.querySelector("[data-lvl-entry]");
+        const slEl = card.querySelector("[data-lvl-sl]");
+        const e60El = card.querySelector("[data-lvl-e60]");
+        const e100El = card.querySelector("[data-lvl-e100]");
+        if (spotEl && Number.isFinite(spotNum)) spotEl.textContent = spotNum.toFixed(2);
+        if (entryEl && Number.isFinite(entryNum)) entryEl.textContent = entryNum.toFixed(2);
+        if (slEl && Number.isFinite(slNum)) slEl.textContent = slNum.toFixed(2);
+        if (e60El && Number.isFinite(Number(sig.exit60))) e60El.textContent = Number(sig.exit60).toFixed(2);
+        if (e100El && Number.isFinite(Number(sig.exit100))) e100El.textContent = Number(sig.exit100).toFixed(2);
+
+        const tBarEl = card.querySelector("[data-tgt-bar]");
+        const sBarEl = card.querySelector("[data-sl-bar]");
+        const tBarTxt = card.querySelector("[data-tgt-bar-txt]");
+        const sBarTxt = card.querySelector("[data-sl-bar-txt]");
+        if (tBarEl) tBarEl.style.width = `${tBar.toFixed(1)}%`;
+        if (sBarEl) sBarEl.style.width = `${sBar.toFixed(1)}%`;
+        if (tBarTxt) tBarTxt.textContent = `${rawTNum.toFixed(1)}%`;
+        if (sBarTxt) sBarTxt.textContent = `${rawSNum.toFixed(1)}%`;
+
+        const metaEl = card.querySelector("[data-meta-line]");
+        if (metaEl) {
+          metaEl.textContent =
+            `${sig.symbol} [${sig.dir}] | Spot ${spotNum.toFixed(2)} | Entry ${entryNum.toFixed(2)} | SL ${slNum.toFixed(2)} | 60% ${Number(sig.exit60).toFixed(2)} | Tgt ${Number(sig.exit100).toFixed(2)}`;
+        }
+
+        const blockGroup = card.querySelector("[data-dial-5pct-blocks]");
+        if (blockGroup) {
+          blockGroup.querySelectorAll(".blk-5pct").forEach((blk) => {
+            const bPct = Number(blk.dataset.blockPct || 0);
+            const dist = Math.abs(bPct - rawTNum);
+            blk.classList.remove("is-near", "is-active");
+            if (rawTNum >= bPct) blk.classList.add("is-active");
+            else if (dist <= 10) blk.classList.add("is-near");
+          });
+        }
+      });
+    }
+
+    function sampleSimPoint() {
+      const profKey = document.getElementById("profileSel").value;
+      const pts = PROFILES[profKey] || PROFILES["30M_MULTI"];
+      let p0 = pts[0], p1 = pts[pts.length - 1];
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (simProgress >= pts[i].t && simProgress <= pts[i + 1].t) {
+          p0 = pts[i]; p1 = pts[i + 1]; break;
+        }
+      }
+      const span = Math.max(0.001, p1.t - p0.t);
+      const frac = Math.max(0, Math.min(1, (simProgress - p0.t) / span));
+      const tp = p0.tp + (p1.tp - p0.tp) * frac;
+      const sp = p0.sp + (p1.sp - p0.sp) * frac;
+      const base = latestCardState && !latestCardState.noSignal
+        ? latestCardState
+        : { symbol: document.getElementById("idxSel").value, dir: "PUT", isShort: true, entry: 25683.55, target: 25646.38, sl: 25745.50 };
+      const spot = base.isShort
+        ? base.entry - (tp / 100) * Math.abs(base.target - base.entry) + (sp / 100) * Math.abs(base.sl - base.entry) * 0.25
+        : base.entry + (tp / 100) * Math.abs(base.target - base.entry) - (sp / 100) * Math.abs(base.sl - base.entry) * 0.25;
+      return buildCardSignal({ _sim: true, symbol: base.symbol, direction: base.dir, entry_price: base.entry, target_price: base.target, stop_price: base.sl, spot });
+    }
+
+    function startSim() {
+      stopSim();
+      simProgress = 0;
+      const speed = Number(document.getElementById("speedSel").value) || 60;
+      const step = (speed / 60) * 0.03;
+      simTimer = setInterval(() => {
+        renderAll(sampleSimPoint());
+        simProgress += step;
+        if (simProgress > 1) simProgress = 0;
+      }, 250);
+    }
+
+    function stopSim() {
+      if (simTimer) { clearInterval(simTimer); simTimer = null; }
+      lastRenderKey = "";
+      if (latestCardState) renderAll(latestCardState);
+    }
+
+    function triggerSpotBlink(connState, spotVal) {
+      const clsList = ["spot-blink-up", "spot-blink-down", "spot-blink-amber", "spot-blink-offline"];
+      let activeCls = "";
+      if (connState === "red") activeCls = "spot-blink-offline";
+      else if (connState === "amber") activeCls = "spot-blink-amber";
+      else if (connState === "green" && prevSpotForBlink !== null && Number.isFinite(spotVal)) {
+        if (spotVal > prevSpotForBlink) activeCls = "spot-blink-up";
+        else if (spotVal < prevSpotForBlink) activeCls = "spot-blink-down";
+      }
+      if (Number.isFinite(spotVal)) prevSpotForBlink = spotVal;
+      document.querySelectorAll("[data-lvl-spot]").forEach((el) => {
+        clsList.forEach(c => el.classList.remove(c));
+        if (activeCls) { void el.offsetWidth; el.classList.add(activeCls); }
+      });
+    }
+
+    function setConnectionLight(state, label) {
+      lastConnStateForBlink = state;
+      if (tlRed) tlRed.classList.toggle("is-on", state === "red");
+      if (tlAmber) tlAmber.classList.toggle("is-on", state === "amber");
+      if (tlGreen) tlGreen.classList.toggle("is-on", state === "green");
+      if (tlText && label) tlText.textContent = label;
+    }
+
+    function addDiagRow(level, title, detail, fix) {
+      if (!diagList) return;
+      const row = document.createElement("div");
+      row.className = `diag-item ${level}`;
+      row.innerHTML = `<div><strong>[${level.toUpperCase()}] ${title}</strong> ? ${detail}</div>` +
+        (fix ? `<div class="diag-fix"><strong>Fix:</strong> ${fix}</div>` : "");
+      diagList.appendChild(row);
+    }
+
+    async function runConnectionTest() {
+      if (diagPanel) diagPanel.classList.add("is-open");
+      if (diagList) diagList.innerHTML = "";
+      if (diagSummary) diagSummary.textContent = "Running NIFTY 50 card connection diagnostic...";
+      setConnectionLight("amber", "TESTING");
+      const t0 = performance.now();
+      try {
+        const resp = await fetch(`/api/status?_diag=${Date.now()}`, { cache: "no-store" });
+        const ms = Math.round(performance.now() - t0);
+        if (!resp.ok) {
+          addDiagRow("fail", "/api/status Response", `HTTP ${resp.status} in ${ms} ms.`, "Check Flask app process on port 5055.");
+          setConnectionLight("red", "DISCONNECTED");
+          return;
+        }
+        const data = await resp.json();
+        addDiagRow("ok", "/api/status Card Payload", `HTTP 200 JSON received in ${ms} ms.`);
+        const idxKey = document.getElementById("idxSel").value;
+        const rows = Array.isArray(data.indices) ? data.indices : [];
+        const match = rows.find(r => String(r.index_key || "").toUpperCase() === idxKey.toUpperCase()) || rows[0];
+        if (!match) {
+          addDiagRow("warn", `Card Row (${idxKey})`, "No index card row found in /api/status.");
+        } else {
+          addDiagRow("ok", `Card ${match.index_key || idxKey}`, `Status=${match.status} | Spot=${match.spot_price ?? match.live_ltp} | Entry=${match.entry_price ?? "-"} | SL=${match.stop_price ?? "-"} | Tgt=${match.target_price ?? "-"}`);
+          const sig = buildCardSignal(match, idxKey);
+          if (sig) {
+            latestCardState = sig;
+            if (!simTimer) renderAll(sig);
+          }
+        }
+        setConnectionLight(simTimer ? "amber" : "green", simTimer ? "SIM ACTIVE" : "LIVE CONNECTED");
+        if (diagSummary) diagSummary.textContent = "Diagnostic Complete ? Synced With Index Card";
+      } catch (err) {
+        addDiagRow("fail", "Fetch Error", err && err.message ? err.message : "Network error", "Ensure Flask server is running at http://127.0.0.1:5055/odometer");
+        setConnectionLight("red", "DISCONNECTED");
+      }
+    }
+
+    // Single authoritative poll pulling card data from /api/status
+    async function pollCardState() {
+      if (document.hidden || isPollInFlight) return;
+      const mode = document.getElementById("modeSel").value;
+      if (mode === "SIM" || Boolean(simTimer)) return;
+      isPollInFlight = true;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        const res = await fetch(`/api/status?_ts=${Date.now()}`, { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const idxKey = document.getElementById("idxSel").value;
+        const list = Array.isArray(data.indices) ? data.indices : [];
+        const row = list.find(i => String(i.index_key || "").toUpperCase() === String(idxKey || "").toUpperCase());
+        if (!row) return;
+        const sig = buildCardSignal(row, idxKey);
+        if (sig) {
+          latestCardState = sig;
+          renderAll(sig);
+          const isLive = Boolean(data.fyers && (data.fyers.connected || data.fyers.ok || data.fyers.authenticated)) || row.feed_enabled !== false;
+          if (isLive) {
+            setConnectionLight("green", "LIVE CONNECTED");
+            triggerSpotBlink("green", sig.spot);
+          } else {
+            setConnectionLight("amber", "FEED STANDBY");
+            triggerSpotBlink("amber", sig.spot);
+          }
+        }
+      } catch (_) {
+        setConnectionLight("red", "DISCONNECTED");
+        triggerSpotBlink("red", prevSpotForBlink);
+      } finally {
+        isPollInFlight = false;
+      }
+    }
+
+    // Single smooth requestAnimationFrame loop with calm glide + subtle alive breath (?0.15 deg)
+    (function startOdometerNeedleLoop() {
+      if (window.__odoNeedleLoopStarted) return;
+      window.__odoNeedleLoopStarted = true;
+      const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const stateByCard = new WeakMap();
+      const t0 = performance.now();
+
+      function frame(now) {
+        if (!document.hidden) {
+          const sec = (now - t0) / 1000;
+          const tBreath = reducedMotion ? 0 : Math.sin(sec * 2.2) * 0.15;
+          const sBreath = reducedMotion ? 0 : Math.cos(sec * 1.8) * 0.12;
+
+          document.querySelectorAll(".gauge-card").forEach((card) => {
+            const targetT = parseFloat(card.dataset.targetTAngle ?? card.dataset.baseTAngle);
+            const targetS = parseFloat(card.dataset.targetSAngle ?? card.dataset.baseSAngle);
+            if (!Number.isFinite(targetT) || !Number.isFinite(targetS)) return;
+
+            let st = stateByCard.get(card);
+            if (!st) {
+              st = { curT: targetT, curS: targetS, lastApplied: "" };
+              stateByCard.set(card, st);
+            }
+
+            const dT = targetT - st.curT;
+            const dS = targetS - st.curS;
+            st.curT += Math.abs(dT) > 0.02 ? dT * 0.06 : dT;
+            st.curS += Math.abs(dS) > 0.02 ? dS * 0.06 : dS;
+
+            const nextT = Math.max(-90, Math.min(125, st.curT + tBreath));
+            const nextS = Math.max(-90, Math.min(125, st.curS + sBreath));
+            const tStr = `rotate(${nextT.toFixed(2)}deg)`;
+            const sStr = `rotate(${nextS.toFixed(2)}deg)`;
+            const key = `${tStr}|${sStr}`;
+            if (key !== st.lastApplied) {
+              st.lastApplied = key;
+              const tn = card.querySelector("[data-tgt-needle]");
+              const sn = card.querySelector("[data-sl-needle]");
+              if (tn) tn.style.transform = tStr;
+              if (sn) sn.style.transform = sStr;
+            }
+          });
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+
+    document.getElementById("startSimBtn").addEventListener("click", startSim);
+    document.getElementById("stopSimBtn").addEventListener("click", stopSim);
+    document.getElementById("testNeedleBtn").addEventListener("click", () => {
+      const idxKey = document.getElementById("idxSel").value;
+      renderAll(buildCardSignal({
+        _sim: true,
+        symbol: idxKey,
+        direction: "PUT",
+        entry_price: 25683.55,
+        target_price: 25646.38,
+        stop_price: 25745.50,
+        spot: 25652.00
+      }, idxKey));
+    });
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "popup-backdrop";
+    document.body.appendChild(backdrop);
+    let activePopupCard = null;
+
+    function closeBigPopup() {
+      if (activePopupCard) {
+        activePopupCard.classList.remove("is-big-popup");
+        const b = activePopupCard.querySelector("[data-expand-btn]");
+        if (b) b.textContent = "Big View";
+        activePopupCard = null;
+      }
+      backdrop.classList.remove("is-open");
+    }
+
+    document.querySelectorAll(".gauge-card").forEach((card) => {
+      const btn = card.querySelector("[data-expand-btn]");
+      if (!btn) return;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = card.classList.contains("is-big-popup");
+        closeBigPopup();
+        if (!isOpen) {
+          card.classList.add("is-big-popup");
+          btn.textContent = "Close View";
+          backdrop.classList.add("is-open");
+          activePopupCard = card;
+        }
+      });
+    });
+
+    backdrop.addEventListener("click", closeBigPopup);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBigPopup(); });
+
+    document.getElementById("testConnBtn")?.addEventListener("click", async () => {
+      if (isTestingConn) return;
+      isTestingConn = true;
+      const btn = document.getElementById("testConnBtn");
+      setActionButtonBusy(btn, true, "Testing...");
+      setValuesLoading(true);
+      try { await runConnectionTest(); }
+      finally { isTestingConn = false; setActionButtonBusy(btn, false); setValuesLoading(false); }
+    });
+    setValuesLoading(true);
+
+    document.getElementById("closeConnDiagBtn")?.addEventListener("click", () => {
+      if (diagPanel) diagPanel.classList.remove("is-open");
+    });
+
+    document.getElementById("idxSel")?.addEventListener("change", () => {
+      latestCardState = null;
+      lastRenderKey = "";
+      pollCardState();
+    });
+
+    document.getElementById("modeSel")?.addEventListener("change", () => {
+      const m = document.getElementById("modeSel").value;
+      if (m === "SIM") startSim();
+      else { stopSim(); pollCardState(); }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !simTimer) pollCardState();
+    });
+
+    setConnectionLight("amber", "CONNECTING");
+    pollCardState();
+    setInterval(pollCardState, 1500);
+  })();
+  </script>
+<script id="neonSpotLoaderScript">
+(function () {
+  const overlay = document.getElementById("neonSpotLoader");
+  const bar = document.getElementById("neonLoaderBar");
+  const pctEl = document.getElementById("neonLoaderPct");
+  const timerEl = document.getElementById("neonLoaderTimer");
+  const subEl = document.getElementById("neonLoaderSub");
+  if (!overlay || !bar || !pctEl || !timerEl) return;
+
+  const t0 = performance.now();
+  let simPct = 15;
+  let dismissed = false;
+
+  function hasLoadedSpots() {
+    const maps = [window.__liveSpots, window.liveSpots, window.spotPrices, window.latestSpots];
+    for (const m of maps) {
+      if (m && typeof m === "object") {
+        if (Object.values(m).some((v) => Number.isFinite(Number(v)) && Number(v) > 0)) return true;
+      }
+    }
+    const nodes = Array.from(document.querySelectorAll("body *"));
+    for (const el of nodes) {
+      if (el.closest("#neonSpotLoader") || el.children.length > 0) continue;
+      const clean = (el.textContent || "").replace(/,/g, "").trim();
+      if (/^\d{3,7}(\.\d+)?$/.test(clean)) {
+        const val = parseFloat(clean);
+        if (Number.isFinite(val) && val > 100) return true;
+      }
+    }
+    return false;
+  }
+
+  function finishOverlay() {
+    if (dismissed) return;
+    dismissed = true;
+    bar.style.width = "100%";
+    pctEl.textContent = "100%";
+    if (subEl) subEl.textContent = "Live spot values loaded";
+    clearInterval(timer);
+    clearInterval(apiPoll);
+    setTimeout(() => overlay.classList.add("is-hidden"), 100);
+  }
+
+  async function checkApis() {
+    if (dismissed) return;
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch(`/api/excel-live/state?_ts=${Date.now()}`, { cache: "no-store" }).catch(() => null),
+        fetch(`/api/status?_ts=${Date.now()}`, { cache: "no-store" }).catch(() => null)
+      ]);
+      if (r1 && r1.ok) {
+        const d1 = await r1.json();
+        const items = Array.isArray(d1 && d1.items) ? d1.items : [];
+        if (items.some((it) => Number(it && (it.ltp ?? it.price ?? it.spot ?? it.spot_price)) > 0)) {
+          finishOverlay();
+          return;
+        }
+      }
+      if (r2 && r2.ok) {
+        const d2 = await r2.json();
+        const rows = Array.isArray(d2 && d2.indices) ? d2.indices : [];
+        if (rows.some((r) => Number(r && (r.spot_price ?? r.live_ltp ?? r.last_close)) > 0)) {
+          finishOverlay();
+          return;
+        }
+      }
+    } catch (_) {}
+  }
+
+  const timer = setInterval(() => {
+    if (dismissed) return;
+    timerEl.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    if (hasLoadedSpots()) {
+      finishOverlay();
+      return;
+    }
+    if (simPct < 92) {
+      simPct = Math.min(92, simPct + (simPct < 55 ? 10 : simPct < 80 ? 5 : 2));
+    }
+    bar.style.width = `${simPct}%`;
+    pctEl.textContent = `${Math.round(simPct)}%`;
+  }, 100);
+
+  checkApis();
+  const apiPoll = setInterval(checkApis, 400);
+})();
+</script>
+</body>
+</html>

@@ -1,22 +1,31 @@
 {
-  "saved_at_ist": "2026-11-26 16:23:49 IST",
+  "saved_at_ist": "2026-12-03 17:08:15 IST",
   "quotes": {
     "MCX:CRUDEOIL26DECFUT": {
-      "ltp": 7838,
-      "change": 79,
-      "change_pct": 1.02,
-      "high": 7935,
-      "low": 7720,
-      "prev_close": 7759,
+      "ltp": 7941,
+      "change": -152,
+      "change_pct": -1.88,
+      "high": 8129,
+      "low": 7940,
+      "prev_close": 8093,
       "feed_status": "LIVE"
     },
     "MCX:SILVER26DECFUT": {
-      "ltp": 146383,
-      "change": 3866,
-      "change_pct": 2.71,
-      "high": 148801,
-      "low": 145265,
-      "prev_close": 142517,
+      "ltp": 159008,
+      "change": 4498,
+      "change_pct": 2.91,
+      "high": 159200,
+      "low": 155991,
+      "prev_close": 154510,
+      "feed_status": "LIVE"
+    },
+    "MCX:GOLDPETAL26DECFUT": {
+      "ltp": 12879,
+      "change": 190,
+      "change_pct": 1.5,
+      "high": 12957,
+      "low": 12627,
+      "prev_close": 12689,
       "feed_status": "LIVE"
     }
   }

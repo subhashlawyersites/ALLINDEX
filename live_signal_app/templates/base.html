@@ -716,7 +716,7 @@
     <div class="feed-group">
       <span class="badge good" id="topFeedAlertBadge">LIVE FEED</span>
       <strong id="topFeedAllottedText">Live Feed Connection Allotted to NIFTY50</strong>
-      <span class="spot-live-wrap" data-spot-initial-loading="1">&middot; Spot: <strong id="topActiveFeedSpot" class="pos" data-track-delta="" data-prev-num="25607.2">25607.20</strong><span id="topFeedSpotSpinner" class="global-spinner" style="width: 12px; height: 12px; margin-left: 6px; display: none;" aria-hidden="true"></span><span id="topFeedSpotBar" class="spot-mini-progress" aria-hidden="true"></span></span>
+      <span class="spot-live-wrap" data-spot-initial-loading="1">&middot; Spot: <strong id="topActiveFeedSpot" class="pos" data-track-delta="" data-prev-num="25607.2">25607.20</strong></span>
       <span class="muted" id="topActiveFeedMeta">&middot; CONFIRMED_PUT &middot; SESSION_CACHED_15M</span>
     </div>
     <div class="feed-group" id="feedSourceGroup">
@@ -1105,7 +1105,7 @@
             if (typeof window.onLiveStatusUpdate === "function") {
               window.onLiveStatusUpdate({
                 active_feed_index: out.active_index,
-                indices: ["NIFTY50", "SENSEX", "BANKNIFTY", "FINNIFTY"].map(sym => ({
+                indices: ["NIFTY50"].map(sym => ({
                   index_key: sym,
                   feed_enabled: sym === out.active_index
                 }))
@@ -1485,57 +1485,102 @@
   });
 })();
 
-  let spotInitialPending = true;
+  let spotInitialPending = false;
 
-  window.setTopSpotLoading = function (isLoading, markLoaded = false) {
+  window.setTopSpotLoading = function (_isLoading, markLoaded = true) {
     if (markLoaded) spotInitialPending = false;
-    const active = Boolean(isLoading) || spotInitialPending;
-    const sp = document.getElementById("topFeedSpotSpinner");
-    const pb = document.getElementById("topFeedSpotBar");
-    if (sp) sp.style.display = active ? "inline-block" : "none";
-    if (pb) pb.classList.toggle("loading", active);
   };
 
   window.completeTopSpotInitialLoad = function (el, val) {
-    window.setTopSpotLoading(false, true);
-    if (el && typeof window.applyDeltaFlash === "function") {
-      window.applyDeltaFlash(el, val);
+    spotInitialPending = false;
+    if (el && val !== undefined && val !== null) {
+      el.textContent = String(val);
     }
   };
 
   window.__marketSessionOpen = true;
   window.setMarketSessionOpen = function (isOpen) {
     window.__marketSessionOpen = Boolean(isOpen);
-    if (!window.__marketSessionOpen) {
-      window.setTopSpotLoading(false, true);
-    }
   };
 
-  if (typeof window.fetch === "function" && !window.__spotFetchHooked) {
-    const _prevFetch = window.fetch.bind(window);
-    window.fetch = async function (...args) {
-      const urlStr = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
-      const touchesFeed = urlStr.includes("/api/status") || urlStr.includes("/api/feed") || urlStr.includes("/api/chart") || urlStr.includes("/api/watchlist");
-      const showSpinner = touchesFeed && (spotInitialPending || window.__marketSessionOpen);
-      if (showSpinner) window.setTopSpotLoading(true);
-      try {
-        const res = await _prevFetch(...args);
-        if (urlStr.includes("/api/status") && res && typeof res.clone === "function") {
-          res.clone().json().then((payload) => {
-            if (payload && typeof payload === "object") {
-              const openFlag = (payload.market_open !== undefined) ? payload.market_open : payload.session_open;
-              if (typeof openFlag === "boolean") window.setMarketSessionOpen(openFlag);
-            }
-          }).catch(() => {});
-        }
-        return res;
-      } finally {
-        if (touchesFeed) {
-          setTimeout(() => window.setTopSpotLoading(false, !window.__marketSessionOpen), 180);
+  function _fmtSpot(num) {
+    const n = Number(num);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function _applyNiftySpot(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return;
+    const formatted = _fmtSpot(val) || String(num);
+    const exactStr = Number.isInteger(num) ? String(num) : num.toFixed(2);
+    const topEl = document.getElementById("topActiveFeedSpot");
+    if (topEl && topEl.textContent !== formatted) {
+      topEl.textContent = formatted;
+      topEl.setAttribute("data-prev-num", String(num));
+    }
+    document.querySelectorAll("[data-nifty50-spot]").forEach((el) => {
+      if (el.textContent !== formatted) {
+        el.textContent = formatted;
+      }
+    });
+    const niftyKeys = new Set(["NIFTY50", "NIFTY 50", "NIFTY", "NSE:NIFTY50-INDEX"]);
+    document.querySelectorAll("[data-live-price], [data-last-close]").forEach((el) => {
+      const attrVal = String(el.getAttribute("data-live-price") || el.getAttribute("data-last-close") || "").trim().toUpperCase();
+      if (niftyKeys.has(attrVal) && el.textContent !== exactStr) {
+        el.textContent = exactStr;
+      }
+    });
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const wkStr = now.toLocaleDateString("en-US", { timeZone: "Asia/Kolkata", weekday: "long" });
+    const hmStr = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false });
+    const metaText = `Session ${dateStr} (${wkStr}) | Bar ${hmStr} IST | Source: EXCEL_LIVE_15M`;
+    ["indexSessionMetaLine", "homeMeta_NIFTY50"].forEach((id) => {
+      const mEl = document.getElementById(id);
+      if (mEl && mEl.textContent !== metaText) mEl.textContent = metaText;
+    });
+  }
+
+  let _niftySpotInFlight = false;
+  async function _pollNifty50SpotFast() {
+    if (_niftySpotInFlight) return;
+    _niftySpotInFlight = true;
+    try {
+      const res = await fetch("/api/excel-live/state", { cache: "no-store" });
+      if (res && res.ok) {
+        const data = await res.json();
+        const items = Array.isArray(data && data.items) ? data.items : [];
+        const hit = items.find((r) => {
+          const sym = String((r && r.symbol) || "").trim().toUpperCase();
+          const seg = String((r && r.segment) || "").trim().toUpperCase();
+          return sym === "NIFTY50" || sym === "NIFTY 50" || seg.includes("NIFTY50-INDEX");
+        });
+        if (hit && hit.ltp !== undefined && hit.ltp !== null) {
+          _applyNiftySpot(hit.ltp);
+          if (typeof window.__updateIndexSessionMeta === "function") { window.__updateIndexSessionMeta({ source: "EXCEL_LIVE_15M" }); }
+          return;
         }
       }
-    };
-    window.__spotFetchHooked = true;
+      const stRes = await fetch("/api/live-status", { cache: "no-store" });
+      if (stRes && stRes.ok) {
+        const st = await stRes.json();
+        const px = st.spot_price ?? st.spot ?? st.ltp ?? (st.nifty50 && (st.nifty50.ltp ?? st.nifty50.spot));
+        if (px !== undefined && px !== null) {
+          _applyNiftySpot(px);
+        }
+      }
+    } catch (_) {
+      // Keep last good NIFTY50 spot value on transient errors
+    } finally {
+      _niftySpotInFlight = false;
+    }
+  }
+
+  if (!window.__nifty50FastSpotStarted) {
+    window.__nifty50FastSpotStarted = true;
+    _pollNifty50SpotFast();
+    setInterval(_pollNifty50SpotFast, 250);
   }
 
 </script>

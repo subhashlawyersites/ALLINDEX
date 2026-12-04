@@ -190,26 +190,33 @@ def evaluate_index_signal(
     work["sma10"] = work["close"].rolling(COMMON_RULES["slow_sma"]).mean()
 
     now_ist = datetime.now(IST)
+    today_str = now_ist.strftime("%Y-%m-%d")
     last_row = work.iloc[-1]
     last_dt: datetime = last_row["datetime"]
-    session_date = last_dt.strftime("%Y-%m-%d")
-    weekday = last_dt.strftime("%A")
+    has_today_bars = bool((work["datetime"].dt.strftime("%Y-%m-%d") == today_str).any())
+    session_date = today_str if has_today_bars else last_dt.strftime("%Y-%m-%d")
+    weekday = now_ist.strftime("%A") if has_today_bars else last_dt.strftime("%A")
     last_bar_time = last_dt.strftime("%H:%M")
     last_close = round(float(last_row["close"]), 2)
 
     closed_work = work[work["datetime"].apply(lambda d: is_15m_bar_closed(d, now_ist))].copy()
     if closed_work.empty:
-        closed_work = work.iloc[:-1].copy() if len(work) > 1 else work.copy()
+        closed_work = work.iloc[0:0].copy()
 
-    closed_work["sma2"] = closed_work["close"].rolling(COMMON_RULES["fast_sma"]).mean()
-    closed_work["sma10"] = closed_work["close"].rolling(COMMON_RULES["slow_sma"]).mean()
-    last_closed_row = closed_work.iloc[-1]
-    sma2_val = round(float(last_closed_row["sma2"]), 2) if pd.notna(last_closed_row["sma2"]) else last_close
-    sma10_val = round(float(last_closed_row["sma10"]), 2) if pd.notna(last_closed_row["sma10"]) else last_close
+    if not closed_work.empty:
+        closed_work["sma2"] = closed_work["close"].rolling(COMMON_RULES["fast_sma"]).mean()
+        closed_work["sma10"] = closed_work["close"].rolling(COMMON_RULES["slow_sma"]).mean()
+        last_closed_row = closed_work.iloc[-1]
+        sma2_val = round(float(last_closed_row["sma2"]), 2) if pd.notna(last_closed_row["sma2"]) else last_close
+        sma10_val = round(float(last_closed_row["sma10"]), 2) if pd.notna(last_closed_row["sma10"]) else last_close
+    else:
+        sma2_val = last_close
+        sma10_val = last_close
 
     avoid_today = weekday in cfg["avoid_weekdays"]
-    day_df = closed_work[closed_work["datetime"].dt.strftime("%Y-%m-%d") == session_date].copy()
-    prev_all_df = closed_work[closed_work["datetime"].dt.strftime("%Y-%m-%d") < session_date].copy()
+    caution_today = weekday in cfg.get("caution_weekdays", [])
+    day_df = closed_work[closed_work["datetime"].dt.strftime("%Y-%m-%d") == today_str].copy()
+    prev_all_df = closed_work[closed_work["datetime"].dt.strftime("%Y-%m-%d") < today_str].copy()
 
     gap_excluded = False
     gap_thresh = COMMON_RULES["gap_down_threshold_pct"]
@@ -233,7 +240,8 @@ def evaluate_index_signal(
     confirmed_sl: Optional[float] = None
     confirmed_target: Optional[float] = None
     status = "WATCHING"
-    status_reason = "Monitoring 15m closed candles for SMA(2)/SMA(10) arm and candle confirmation."
+    caution_suffix = f" [Caution day: {weekday} ? lighter size/discipline]" if caution_today else ""
+    status_reason = "Monitoring 15m closed candles for SMA(2)/SMA(10) arm and candle confirmation." + caution_suffix
 
     primary_r = float(COMMON_RULES["primary_target_r"])
     blocked_slots = set(COMMON_RULES["blocked_times"])

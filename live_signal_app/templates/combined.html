@@ -38,7 +38,7 @@
           <span class="badge" data-status-badge="{{ s.index_key }}">{{ s.status }}</span>
         {% endif %}
       </div>
-      <p class="muted" style="margin:6px 0 8px;">{{ s.session_date }} ({{ s.weekday }}) | Bar {{ s.last_bar_time }} | {{ sources[s.index_key] }}</p>
+      <p id="homeMeta_{{ s.index_key }}" class="muted" style="margin:6px 0 8px;">Session {{ s.session_date }} ({{ s.weekday }}) | Bar {{ s.last_bar_time }} IST | Source: {{ sources[s.index_key] }}</p>
       <div class="row-kv">
         <span>Spot:</span>
         <strong data-spot-sma="{{ s.index_key }}">{{ s.spot_price or s.last_close }}</strong>

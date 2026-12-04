@@ -170,8 +170,37 @@ def _build_session() -> fyersModel.SessionModel:
 
 @fyers_auth_bp.get("/fyers/login")
 def fyers_login():
-    session = _build_session()
-    return redirect(session.generate_authcode())
+    try:
+        creds = get_fyers_credentials()
+        if not creds.get("client_id") or not creds.get("secret_key"):
+            return (
+                "<h3>Fyers API Credentials Missing</h3>"
+                "<p>Set <b>FYERS_APP_ID</b> and <b>FYERS_SECRET_KEY</b> (or configure them on <a href='/auth'>/auth</a>) before logging in.</p>"
+                "<p><a href='/'>Back to Dashboard</a></p>",
+                400,
+            )
+        if not creds.get("redirect_uri"):
+            return (
+                "<h3>Fyers Redirect URI Missing</h3>"
+                "<p>Configure <b>FYERS_REDIRECT_URI</b> to match your Fyers API app settings.</p>"
+                "<p><a href='/auth'>Open Auth Settings</a> | <a href='/'>Back to Dashboard</a></p>",
+                400,
+            )
+        session = _build_session()
+        auth_url = str(session.generate_authcode() or "").strip()
+        if not (auth_url.startswith("https://") or auth_url.startswith("http://")):
+            return (
+                f"<h3>Invalid Fyers Auth URL</h3><p>Received: <code>{auth_url or 'empty'}</code></p>"
+                "<p><a href='/auth'>Open Auth Settings</a> | <a href='/'>Back to Dashboard</a></p>",
+                502,
+            )
+        return redirect(auth_url, code=302)
+    except Exception as exc:
+        return (
+            f"<h3>Fyers Login Error</h3><p>{exc}</p>"
+            "<p><a href='/auth'>Open Auth Settings</a> | <a href='/'>Back to Dashboard</a></p>",
+            500,
+        )
 
 
 @fyers_auth_bp.get("/fyers/callback")
@@ -183,7 +212,10 @@ def fyers_callback():
     try:
         session = _build_session()
         session.set_token(auth_code)
-        resp = session.generate_token()
+        try:
+            resp = _run_with_timeout(session.generate_token, timeout_sec=8.0)
+        except Exception as exc:
+            return {"ok": False, "error": f"Token exchange timed out or failed: {exc}"}
     except Exception as exc:
         return {"ok": False, "error": f"Token exchange exception: {exc}"}, 400
 
@@ -206,6 +238,15 @@ def get_fyers_config() -> dict:
         "has_credentials": bool(creds["client_id"] and creds["secret_key"]),
         "has_token": bool(token),
     }
+
+
+
+import concurrent.futures as _cf
+
+def _run_with_timeout(fn, timeout_sec: float = 8.0):
+    with _cf.ThreadPoolExecutor(max_workers=1) as ex:
+        fut = ex.submit(fn)
+        return fut.result(timeout=timeout_sec)
 
 
 def save_or_authorize_fyers(
@@ -243,7 +284,10 @@ def save_or_authorize_fyers(
             grant_type="authorization_code",
         )
         session.set_token(code)
-        resp = session.generate_token()
+        try:
+            resp = _run_with_timeout(session.generate_token, timeout_sec=8.0)
+        except Exception as exc:
+            return {"ok": False, "error": f"Token exchange timed out or failed: {exc}"}
         if isinstance(resp, dict):
             tok = (resp.get("access_token") or "").strip()
         if not tok:
@@ -271,7 +315,7 @@ def test_fyers_connection() -> dict:
             token=clean_tok,
             log_path="",
         )
-        profile = client.get_profile()
+        profile = _run_with_timeout(client.get_profile, timeout_sec=8.0)
         if isinstance(profile, dict) and profile.get("s") == "ok":
             return {"ok": True, "connected": True, "message": f"Fyers connection active {meta}", "profile": profile.get("data", {})}
         return {"ok": False, "connected": False, "message": f"Fyers check failed {meta}: {profile}"}

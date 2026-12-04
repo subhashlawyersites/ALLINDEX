@@ -28,3 +28,8 @@ data/.active_feed_source.json
 data/real_trade_daily_pnl.json
 data/*.csv
 reports/*.csv
+.venv/
+*.pyc
+live_signal_app/data/
+data/*_15m_1y.csv
+data/mcx_sym_master_cache.json

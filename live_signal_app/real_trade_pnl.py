@@ -540,6 +540,8 @@ def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) 
         seen_keys.add(fallback_fp)
 
     imported_count = 0
+    synced_count = 0
+    supabase_errors = []
     skipped_dups = 0
 
     for row in reader:
@@ -585,7 +587,7 @@ def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) 
         if buy_price is not None and sell_price is not None:
             note_parts.append(f"Buy:{buy_price} -> Sell:{sell_price}")
 
-        add_or_update_trade({
+        _save_res = add_or_update_trade({
             "trade_date": report_date,
             "index_monitored": idx_mon,
             "instrument_detail": inst_detail,
@@ -598,12 +600,18 @@ def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) 
             "notes": " | ".join(note_parts),
         })
         imported_count += 1
+        if isinstance(_save_res, dict) and _save_res.get("synced_supabase"):
+            synced_count += 1
+        elif isinstance(_save_res, dict) and _save_res.get("supabase_error"):
+            supabase_errors.append(str(_save_res["supabase_error"]))
 
     rows = list_trades(force_supabase=False)
     summary = build_pnl_summary(rows)
     return {
         "ok": True,
         "imported": imported_count,
+        "synced_supabase": synced_count,
+        "supabase_errors": supabase_errors[:5],
         "skipped_duplicates": skipped_dups,
         "rows": rows,
         "summary": summary,

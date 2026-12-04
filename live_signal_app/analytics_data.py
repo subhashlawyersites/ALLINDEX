@@ -129,6 +129,17 @@ def _load_supabase_trades_df() -> pd.DataFrame:
         else:
             pts_f = (xp_f - ep_f) if dir_u == "CALL" else (ep_f - xp_f)
         reason_s = str(ex_reason or "").strip() or ("OPEN" if str(t_status or "").upper() == "OPEN" else "")
+        _reason_up = reason_s.upper()
+        _sp_f = float(sp or 0.0)
+        _r_f = float(r_val or 0.0)
+        if _reason_up in ("EXIT_SL", "EXIT_SL_AMBIGUOUS"):
+            if float(pts_f) == 0.0 and ep_f > 0.0 and _sp_f > 0.0:
+                pts_f = abs(ep_f - _sp_f)
+            pts_f = -abs(float(pts_f))
+            _r_f = -abs(_r_f) if _r_f != 0.0 else -1.0
+        elif _reason_up == "EXIT_TARGET":
+            pts_f = abs(float(pts_f))
+            _r_f = abs(_r_f)
         records.append({
             "index": str(idx_name or "").strip().upper(),
             "session_date": str(sess_date or "").strip(),
@@ -142,7 +153,7 @@ def _load_supabase_trades_df() -> pd.DataFrame:
             "exit_price": xp_f,
             "exit_reason": reason_s,
             "points": pts_f,
-            "r_val": float(r_val or 0.0),
+            "r_val": _r_f,
             "data_source": "SUPABASE",
         })
     return pd.DataFrame(records, columns=cols) if records else pd.DataFrame(columns=cols)
@@ -156,6 +167,23 @@ def _sanitize_and_dedup_trades_df(df: pd.DataFrame) -> pd.DataFrame:
     sp = pd.to_numeric(work.get("sl_price"), errors="coerce").fillna(0.0)
     hhmm = work.get("entry_time", pd.Series("", index=work.index)).astype(str).map(_normalize_hhmm)
     bad_hhmm = hhmm.str.match(r"^\d{2}:\d{2}$") & ((hhmm < "09:15") | (hhmm > "15:30"))
+    pts_col = pd.to_numeric(work.get("points"), errors="coerce").fillna(0.0)
+    r_col = pd.to_numeric(work.get("r_val"), errors="coerce").fillna(0.0)
+
+    sl_mask = ex_s.isin(["EXIT_SL", "EXIT_SL_AMBIGUOUS"])
+    if sl_mask.any():
+        zero_pts_sl = sl_mask & (pts_col == 0.0) & (ep > 0.0) & (sp > 0.0)
+        pts_col = pts_col.where(~zero_pts_sl, -(ep - sp).abs())
+        pts_col = pts_col.where(~sl_mask, -pts_col.abs())
+        r_col = r_col.where(~sl_mask, r_col.apply(lambda v: -abs(v) if v != 0.0 else -1.0))
+
+    tgt_mask = ex_s == "EXIT_TARGET"
+    if tgt_mask.any():
+        pts_col = pts_col.where(~tgt_mask, pts_col.abs())
+        r_col = r_col.where(~tgt_mask, r_col.abs())
+
+    work["points"] = pts_col
+    work["r_val"] = r_col
     valid_mask = ~ex_s.isin(["AVOID_DAY", "CONFIRMED_CALL", "CONFIRMED_PUT"]) & (ep > 0.0) & (sp > 0.0) & (ep != sp) & (~bad_hhmm)
     work = work[valid_mask].copy()
     if work.empty:

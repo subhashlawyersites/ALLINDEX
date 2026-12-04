@@ -288,10 +288,98 @@ def build_excel_feed_candles(index_key: str, excel_items: list[dict]) -> tuple[p
         "source": "EXCEL_LIVE",
         "cell_ref": match.get("cell_ref") or "",
     }
-    df_out = _merge_live_quote_into_df(base_df, live_quote, now_ist)
+    xl_15m_df = _record_excel_intraday_15m_bar(key, live_quote, now_ist)
+    merged_frames = [base_df, xl_15m_df] if (xl_15m_df is not None and not xl_15m_df.empty) else [base_df]
+    df_out = _merge_dedup_frames(merged_frames)
+    if df_out is None or df_out.empty:
+        df_out = _merge_live_quote_into_df(base_df, live_quote, now_ist)
     df_out.attrs["live_quote"] = live_quote
     return df_out, "EXCEL_LIVE_15M"
 
+
+_EXCEL_INTRADAY_15M: dict[str, dict[str, dict]] = {}
+
+def _floor_15m_ist(dt_obj: datetime) -> datetime:
+    ist_dt = dt_obj.astimezone(IST) if dt_obj.tzinfo else dt_obj.replace(tzinfo=IST)
+    floored_min = (ist_dt.minute // 15) * 15
+    return ist_dt.replace(minute=floored_min, second=0, microsecond=0)
+
+def _record_excel_intraday_15m_bar(index_key: str, live_quote: dict, now_ist: datetime) -> pd.DataFrame:
+    key = str(index_key or "").upper()
+    ltp = float(live_quote.get("ltp") or 0.0)
+    if ltp <= 0:
+        return pd.DataFrame()
+    bucket_dt = _floor_15m_ist(now_ist)
+    slot_key = bucket_dt.strftime("%Y-%m-%d %H:%M:%S")
+    day_str = bucket_dt.strftime("%Y-%m-%d")
+    with _CACHE_LOCK:
+        sym_map = _EXCEL_INTRADAY_15M.setdefault(key, {})
+        # Clear buckets from prior trading days so only current session buckets stay active
+        stale_keys = [k for k in sym_map if not k.startswith(day_str)]
+        for sk in stale_keys:
+            del sym_map[sk]
+        prev_bar = sym_map.get(slot_key)
+        if prev_bar is None:
+            open_px = float(live_quote.get("open_price") or ltp) if not sym_map else float(list(sym_map.values())[-1]["close"])
+            bar = {
+                "datetime": bucket_dt.strftime("%Y-%m-%d %H:%M:%S"),
+                "epoch": int(bucket_dt.timestamp()),
+                "open": open_px,
+                "high": max(open_px, ltp),
+                "low": min(open_px, ltp),
+                "close": ltp,
+                "volume": 0,
+            }
+        else:
+            bar = dict(prev_bar)
+            bar["high"] = max(float(bar["high"]), ltp)
+            bar["low"] = min(float(bar["low"]), ltp)
+            bar["close"] = ltp
+        sym_map[slot_key] = bar
+        rows = [dict(sym_map[k]) for k in sorted(sym_map.keys())]
+    return pd.DataFrame(rows)
+
+def _merge_dedup_frames(frames: list[pd.DataFrame | None]) -> pd.DataFrame:
+    """Normalize and merge candle DataFrames from multiple feeds without duplicate bars."""
+    cleaned: list[pd.DataFrame] = []
+    for frame in frames:
+        if frame is None or frame.empty:
+            continue
+        norm = _normalize_bar_df(frame)
+        if not norm.empty:
+            cleaned.append(norm)
+    if not cleaned:
+        return pd.DataFrame()
+    combined = pd.concat(cleaned, ignore_index=True)
+    if "epoch" in combined.columns:
+        combined = combined.sort_values("epoch").drop_duplicates(subset=["epoch"], keep="last").reset_index(drop=True)
+    elif "datetime" in combined.columns:
+        combined = combined.sort_values("datetime").drop_duplicates(subset=["datetime"], keep="last").reset_index(drop=True)
+    return combined
+
+
+import threading as _threading
+
+_FYERS_PACER_LOCK = _threading.Lock()
+_FYERS_LAST_REQ_MONO = 0.0
+_FYERS_IN_FLIGHT = False
+_FYERS_MIN_INTERVAL_SEC = 4.0
+
+def _try_acquire_fyers_4s_slot(now_mono: float) -> bool:
+    global _FYERS_LAST_REQ_MONO, _FYERS_IN_FLIGHT
+    with _FYERS_PACER_LOCK:
+        if _FYERS_IN_FLIGHT:
+            return False
+        if (now_mono - _FYERS_LAST_REQ_MONO) < _FYERS_MIN_INTERVAL_SEC:
+            return False
+        _FYERS_IN_FLIGHT = True
+        _FYERS_LAST_REQ_MONO = now_mono
+        return True
+
+def _release_fyers_4s_slot() -> None:
+    global _FYERS_IN_FLIGHT
+    with _FYERS_PACER_LOCK:
+        _FYERS_IN_FLIGHT = False
 
 def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: bool = True, force_refresh: bool = False) -> tuple[pd.DataFrame, str]:
     """
@@ -314,20 +402,25 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 _SESSION_CANDLES[index_key] = df_csv.copy()
         return df_csv, "LOCAL_CSV_1Y"
 
-    if mode == "EXCEL_FEED":
-        try:
-            from app import _EXCEL_LIVE_CACHE
-            df_xl, xl_src = build_excel_feed_candles(index_key, _EXCEL_LIVE_CACHE.get("EXCEL") or [])
-            if df_xl is not None and not df_xl.empty:
-                return df_xl, xl_src
-        except Exception:
-            pass
-    if get_feed_source_mode() == "EXCEL_FEED":
-        allow_fyers = False
-    if is_fyers_api_cut():
-        allow_fyers = False
+    df_xl = None
+    xl_src = ""
+    excel_quote: dict = {}
+    try:
+        from app import _EXCEL_LIVE_CACHE
+        df_xl, xl_src = build_excel_feed_candles(index_key, _EXCEL_LIVE_CACHE.get("EXCEL") or [])
+        if df_xl is not None and hasattr(df_xl, "attrs") and isinstance(df_xl.attrs.get("live_quote"), dict):
+            excel_quote = dict(df_xl.attrs["live_quote"])
+    except Exception:
+        df_xl = None
 
-    if allow_fyers and client_id and access_token:
+
+    if mode == "EXCEL_ONLY":
+        allow_fyers = False
+    elif mode == "EXCEL_FEED" and client_id and access_token:
+        allow_fyers = True
+
+    is_nifty50 = str(index_key or '').strip().upper() == 'NIFTY50'
+    if allow_fyers and is_nifty50 and client_id and access_token:
         now_mono = time.monotonic()
         with _CACHE_LOCK:
             cached_hist = _HISTORY_CACHE.get(index_key)
@@ -346,6 +439,8 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 from fyers_apiv3 import fyersModel
 
                 auth_token = access_token.split(":", 1)[-1].strip()
+                if is_fyers_api_cut():
+                    allow_fyers = False
                 fyers = fyersModel.FyersModel(
                     client_id=client_id,
                     is_async=False,
@@ -359,10 +454,9 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 live_quote = {}
                 if cached_quote is not None and (now_mono - cached_quote[0]) < eff_quote_ttl:
                     live_quote = dict(cached_quote[1])
-                elif session_open and _acquire_fyers_slot():
+                elif session_open and is_nifty50 and _try_acquire_fyers_4s_slot(now_mono):
                     try:
-                        all_syms = ",".join(c["symbol"] for c in INDEX_CONFIGS.values() if c.get("symbol"))
-                        q_resp = fyers.quotes(data={"symbols": all_syms or cfg["symbol"]})
+                        q_resp = fyers.quotes(data={"symbols": cfg["symbol"]})
                         if _is_rate_limited(q_resp):
                             _note_rate_limit(f"quotes {index_key}", q_resp)
                             if cached_quote is not None:
@@ -462,18 +556,21 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 if disk_dirty:
                     _save_disk_history_cache(disk_cache)
 
-                if collected_chunks:
+                if collected_chunks or (df_xl is not None and not df_xl.empty):
                     combined_frames = [base_csv_df] + (
                         [cached_hist[1]] if cached_hist is not None and not cached_hist[1].empty else []
-                    ) + collected_chunks
-                    df_base = _persist_bars_to_csv(index_key, pd.concat(combined_frames, ignore_index=True))
+                    ) + collected_chunks + ([df_xl] if df_xl is not None and not df_xl.empty else [])
+                    merged_all = _merge_dedup_frames(combined_frames)
+                    df_base = _persist_bars_to_csv(index_key, merged_all) if collected_chunks else merged_all
+                    merged_src = "FYERS+EXCEL_LIVE_15M" if (collected_chunks and df_xl is not None and not df_xl.empty) else ("FYERS_LIVE_15M" if collected_chunks else (xl_src or "EXCEL_LIVE_15M"))
+                    eff_quote = live_quote or excel_quote
                     with _CACHE_LOCK:
-                        _HISTORY_CACHE[index_key] = (time.monotonic(), df_base.copy(), "FYERS_LIVE_15M")
+                        _HISTORY_CACHE[index_key] = (time.monotonic(), df_base.copy(), merged_src)
                         _SESSION_CANDLES[index_key] = df_base.copy()
-                    df_out = _merge_live_quote_into_df(df_base, live_quote, now_ist)
-                    if live_quote:
-                        df_out.attrs["live_quote"] = live_quote
-                    return df_out, "FYERS_LIVE_15M"
+                    df_out = _merge_live_quote_into_df(df_base, eff_quote, now_ist)
+                    if eff_quote:
+                        df_out.attrs["live_quote"] = eff_quote
+                    return df_out, merged_src
 
                 if hit_limit and cached_hist is not None:
                     df_out = _merge_live_quote_into_df(cached_hist[1], live_quote, now_ist)
@@ -482,6 +579,14 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                     return df_out, cached_hist[2]
             except Exception as exc:
                 print(f"[Fyers history error] {index_key} ({cfg['symbol']}): {exc}")
+
+    if df_xl is not None and not df_xl.empty:
+        df_dedup = _merge_dedup_frames([_load_csv_fallback(index_key), df_xl])
+        if not df_dedup.empty:
+            df_out = _merge_live_quote_into_df(df_dedup, excel_quote, datetime.now(IST))
+            if excel_quote:
+                df_out.attrs["live_quote"] = excel_quote
+            return df_out, (xl_src or "EXCEL_LIVE_15M")
 
     with _CACHE_LOCK:
         sess_df = _SESSION_CANDLES.get(index_key)

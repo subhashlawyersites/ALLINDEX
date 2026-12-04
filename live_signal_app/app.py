@@ -176,6 +176,15 @@ def _apply_excel_live_override(states, sources=None):
                     _set_state_field(st, "ltp", px)
                     _set_state_field(st, "last_price", px)
                     _set_state_field(st, "live_price", px)
+                    _now_xl = datetime.now(IST)
+                    _sess_d = _now_xl.strftime("%Y-%m-%d")
+                    _wk_d = _now_xl.strftime("%A")
+                    _mins_now = _now_xl.hour * 60 + _now_xl.minute
+                    _last_closed_m = max(9 * 60 + 15, ((_mins_now - 15) // 15) * 15)
+                    _bar_hm = f"{_last_closed_m // 60:02d}:{_last_closed_m % 60:02d}"
+                    _set_state_field(st, "session_date", _sess_d)
+                    _set_state_field(st, "weekday", _wk_d)
+                    _set_state_field(st, "last_bar_time", _bar_hm)
                     _set_state_field(st, "source", "EXCEL_LIVE_15M")
                     _set_state_field(st, "feed_source", "EXCEL_FEED")
                     if isinstance(sources, dict):
@@ -439,6 +448,10 @@ def auth_page():
         active_feed_index=get_active_feed_index(),
     )
 
+
+@app.route("/manual-odometer")
+def manual_odometer_page():
+    return render_template("manual_odometer.html")
 
 @app.route("/<index_slug>")
 def single_index_page(index_slug: str):
@@ -793,14 +806,23 @@ def _inject_excel_into_obj(obj, ltp_map, current_sym=""):
         )
         px = ltp_map.get(sym_here) if sym_here else None
         if px is not None:
+            _now_xl = datetime.now(IST)
+            _mins_now = _now_xl.hour * 60 + _now_xl.minute
+            _last_closed_m = max(9 * 60 + 15, ((_mins_now - 15) // 15) * 15)
+            _bar_hm = f"{_last_closed_m // 60:02d}:{_last_closed_m % 60:02d}"
             for k, v in list(obj.items()):
                 kl = str(k).lower()
                 if kl in price_keys:
                     if isinstance(v, (int, float)) or v is None or (isinstance(v, str) and v.replace(".", "", 1).isdigit()):
                         obj[k] = px
                 elif kl in source_keys:
-                    if isinstance(v, str) and v.strip():
-                        obj[k] = "EXCEL_LIVE_15M"
+                    obj[k] = "EXCEL_FEED" if kl == "feed_source" else "EXCEL_LIVE_15M"
+            if "session_date" in obj:
+                obj["session_date"] = _now_xl.strftime("%Y-%m-%d")
+            if "weekday" in obj:
+                obj["weekday"] = _now_xl.strftime("%A")
+            if "last_bar_time" in obj:
+                obj["last_bar_time"] = _bar_hm
         for k, v in list(obj.items()):
             next_sym = _detect_symbol_from_text(k) or sym_here
             _inject_excel_into_obj(v, ltp_map, next_sym)
@@ -1098,9 +1120,10 @@ def api_real_pnl_upload():
         return jsonify({"ok": False, "error": f"Upload error: {exc}"}), 500
 
 
-@app.route("/telemetry", methods=["GET"])
-def telemetry_gauge_page():
-    return render_template("telemetry_gauge.html")
+@app.route("/odometer")
+def odometer_page():
+    return render_template("odometer.html")
+
 
 
 # --- Hybrid Live Pipeline (Excel COM + FYERS API + Persistent Cache) ---
