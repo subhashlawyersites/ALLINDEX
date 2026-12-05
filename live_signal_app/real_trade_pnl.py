@@ -911,7 +911,7 @@ def import_fyers_ledger_funds_csv(csv_text: str) -> dict:
 
     body_text = "\n".join(lines[header_idx:])
     reader = csv.DictReader(io.StringIO(body_text))
-    existing = list_fund_flows(force_supabase=False)
+    existing = list_fund_flows(force_supabase=True)
     existing_keys = {
         (
             str(f.get("entry_date") or "")[:10],
@@ -952,12 +952,12 @@ def import_fyers_ledger_funds_csv(csv_text: str) -> dict:
         existing_keys.add(key)
         added_count += 1
 
-    flows = list_fund_flows(force_supabase=False)
+    flows = list_fund_flows(force_supabase=True)
     return {"added": added_count, "skipped": skipped_count, "funds": flows, "fund_summary": build_fund_summary(flows)}
 
 
 def build_fund_summary(flows: list[dict] | None = None) -> dict:
-    items = flows if flows is not None else list_fund_flows(force_supabase=False)
+    items = flows if flows is not None else list_fund_flows(force_supabase=True)
     infused = sum(float(f.get("amount") or 0.0) for f in items if str(f.get("flow_type")).upper() == "INFUSION")
     withdrawn = sum(float(f.get("amount") or 0.0) for f in items if str(f.get("flow_type")).upper() == "WITHDRAWAL")
     net_capital = infused - withdrawn
