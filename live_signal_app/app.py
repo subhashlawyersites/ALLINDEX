@@ -1101,23 +1101,125 @@ def api_real_pnl_delete(row_id: int):
     }), (200 if ok else 404)
 
 
+@app.route("/api/real-pnl/funds", methods=["GET", "POST"])
+def api_real_pnl_funds():
+    from real_trade_pnl import (
+        add_or_update_fund_flow,
+        build_fund_summary,
+        build_pnl_summary,
+        list_fund_flows,
+        list_trades,
+    )
+    if request.method == "GET":
+        flows = list_fund_flows(force_supabase=True)
+        rows = list_trades(force_supabase=False)
+        fs = build_fund_summary(flows)
+        ps = build_pnl_summary(rows)
+        ps["funds"] = fs
+        ps["reconciled_equity"] = round(float(fs.get("net_capital") or 0.0) + float(ps.get("net_pnl") or 0.0), 2)
+        return jsonify({
+            "ok": True,
+            "funds": flows,
+            "fund_summary": fs,
+            "summary": ps,
+        })
+
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+    fid_raw = data.get("id")
+    fid = int(fid_raw) if fid_raw not in (None, "", "null") and str(fid_raw).isdigit() else None
+    entry = {
+        "entry_date": data.get("entry_date") or datetime.now(IST).strftime("%Y-%m-%d"),
+        "flow_type": data.get("flow_type") or "INFUSION",
+        "amount": data.get("amount") or 0.0,
+        "mode": data.get("mode") or "",
+        "notes": data.get("notes") or "",
+    }
+    res = add_or_update_fund_flow(entry, flow_id=fid)
+    flows = list_fund_flows(force_supabase=False)
+    rows = list_trades(force_supabase=False)
+    fs = build_fund_summary(flows)
+    ps = build_pnl_summary(rows)
+    ps["funds"] = fs
+    ps["reconciled_equity"] = round(float(fs.get("net_capital") or 0.0) + float(ps.get("net_pnl") or 0.0), 2)
+    return jsonify({
+        "ok": True,
+        "flow": res.get("flow"),
+        "synced_supabase": res.get("synced_supabase"),
+        "supabase_error": res.get("supabase_error"),
+        "funds": flows,
+        "fund_summary": fs,
+        "summary": ps,
+    })
+
+
+@app.route("/api/real-pnl/funds/<int:flow_id>", methods=["DELETE"])
+def api_real_pnl_funds_delete(flow_id: int):
+    from real_trade_pnl import (
+        build_fund_summary,
+        build_pnl_summary,
+        delete_fund_flow,
+        list_fund_flows,
+        list_trades,
+    )
+    delete_fund_flow(flow_id)
+    flows = list_fund_flows(force_supabase=False)
+    rows = list_trades(force_supabase=False)
+    fs = build_fund_summary(flows)
+    ps = build_pnl_summary(rows)
+    ps["funds"] = fs
+    ps["reconciled_equity"] = round(float(fs.get("net_capital") or 0.0) + float(ps.get("net_pnl") or 0.0), 2)
+    return jsonify({
+        "ok": True,
+        "deleted_id": flow_id,
+        "funds": flows,
+        "fund_summary": fs,
+        "summary": ps,
+    })
+
+
 @app.route("/api/real-pnl/upload", methods=["POST"])
 def api_real_pnl_upload():
     try:
-        from real_trade_pnl import import_fyers_pnl_csv
-        file = request.files.get("file")
-        if not file or not getattr(file, "filename", ""):
-            return jsonify({"ok": False, "error": "Please choose a .csv file first."}), 400
-        raw_bytes = file.read()
-        if not raw_bytes:
-            return jsonify({"ok": False, "error": "Uploaded file is empty."}), 400
-        csv_text = raw_bytes.decode("utf-8-sig", errors="replace")
-        fallback_date = request.form.get("trade_date") or datetime.now(IST).strftime("%Y-%m-%d")
+        payload = request.get_json(silent=True) or {}
+        csv_text = payload.get("csv_text") or ""
+        if not csv_text and "file" in request.files:
+            raw_bytes = request.files["file"].read()
+            csv_text = raw_bytes.decode("utf-8-sig", errors="replace")
+        fallback_date = (payload.get("trade_date_fallback") or request.form.get("trade_date_fallback") or "").strip() or None
+
+        if not str(csv_text).strip():
+            return jsonify({"ok": False, "error": "CSV file is empty."}), 400
+
+        from real_trade_pnl import import_fyers_pnl_csv, import_fyers_ledger_funds_csv
+
+        low = csv_text.lower()
+        if "transaction type" in low and "running balance" in low:
+            f_res = import_fyers_ledger_funds_csv(csv_text)
+            if f_res.get("error"):
+                return jsonify({"ok": False, "file_kind": "ledger", "error": f_res["error"]}), 400
+            return jsonify({
+                "ok": True,
+                "file_kind": "ledger",
+                "funds_added": int(f_res.get("added", 0)),
+                "funds_skipped": int(f_res.get("skipped", 0)),
+                "fund_summary": f_res.get("fund_summary"),
+            })
+
+        if ("realised p&l summary" in low or "expenses summary" in low) and "symbol name" not in low and "buy qty" not in low:
+            return jsonify({
+                "ok": True,
+                "file_kind": "tax_pnl",
+                "imported_count": 0,
+                "skipped_dups": 0,
+                "note": "Tax P&L summary report recognized (summary-only; no trade rows to import).",
+            })
+
         result = import_fyers_pnl_csv(csv_text, trade_date_fallback=fallback_date)
-        status_code = 200 if result.get("ok") else 400
+        status_code = 200 if result.get("ok", True) else 400
+        result.setdefault("file_kind", "realised_pnl")
         return jsonify(result), status_code
     except Exception as exc:
-        return jsonify({"ok": False, "error": f"Upload error: {exc}"}), 500
+        return jsonify({"ok": False, "error": str(exc)}), 500
 
 
 @app.route("/odometer")

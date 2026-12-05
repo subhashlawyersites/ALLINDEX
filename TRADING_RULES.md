@@ -88,3 +88,20 @@ python live_signal_app\app.py
 * Combined Command Center: `http://127.0.0.1:5055/`
 * Individual Index Pages: `/nifty50`, `/sensex`, `/banknifty`, `/finnifty`
 * Fyers Authorization Page: `/auth`
+
+Only to run push terminal while other one running
+
+cd C:\AllIndicesBacktest
+Start-Process -FilePath "C:\AllIndicesBacktest\.venv\Scripts\python.exe" `
+  -ArgumentList "live_signal_app/app.py" `
+  -WorkingDirectory "C:\AllIndicesBacktest"
+
+
+Run Excel Combined
+
+cd C:\AllIndicesBacktest
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\run_app.ps1"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\.venv\Scripts\python.exe excel_live_feeder.py"

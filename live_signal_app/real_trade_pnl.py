@@ -99,6 +99,17 @@ def _ensure_pg_table(conn) -> None:
     """
     with conn.cursor() as cur:
         cur.execute(sql)
+    cur.execute("""
+    create table if not exists public.real_trade_fund_flows (
+      id bigint primary key,
+      entry_date text not null,
+      flow_type text not null,
+      amount double precision not null default 0,
+      mode text not null default '',
+      notes text not null default '',
+      updated_at text not null default ''
+    )
+    """)
     conn.commit()
 
 
@@ -283,20 +294,25 @@ def _normalize_row(raw: dict, fallback_id: int = 1) -> dict:
 
 
 def _read_local_store() -> dict:
+    empty = {"trades": [], "deleted_ids": [], "fund_flows": [], "deleted_fund_ids": []}
     if not DATA_FILE.exists():
-        return {"trades": [], "deleted_ids": []}
+        return dict(empty)
     try:
         data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
         if isinstance(data, list):
-            return {"trades": data, "deleted_ids": []}
+            out = dict(empty)
+            out["trades"] = data
+            return out
         if isinstance(data, dict):
             return {
                 "trades": list(data.get("trades") or []),
                 "deleted_ids": list(data.get("deleted_ids") or []),
+                "fund_flows": list(data.get("fund_flows") or []),
+                "deleted_fund_ids": list(data.get("deleted_fund_ids") or []),
             }
     except Exception:
         pass
-    return {"trades": [], "deleted_ids": []}
+    return dict(empty)
 
 
 def _write_local_store(store: dict) -> None:
@@ -391,29 +407,41 @@ def _dedupe_rows(rows: list[dict]) -> tuple[list[dict], list[int]]:
     return kept, removed_ids
 
 
-def list_trades(force_supabase: bool = False) -> list[dict]:
+def list_trades(force_supabase: bool = True) -> list[dict]:
     store = _read_local_store()
     local_rows = [_normalize_row(r, fallback_id=i + 1) for i, r in enumerate(store["trades"])]
     deleted_set = {int(x) for x in store.get("deleted_ids") or [] if str(x).isdigit()}
 
-    if force_supabase or not local_rows:
-        sb_rows, _ = _fetch_supabase_rows()
-        if sb_rows:
-            filtered = [r for r in sb_rows if int(r["id"]) not in deleted_set]
-            filtered.sort(key=lambda r: (r["trade_date"], r["id"]), reverse=True)
-            store["trades"] = filtered
-            _write_local_store(store)
-            return filtered
+    merged_map: dict[str, dict] = {}
+    if force_supabase:
+        sb_rows, sb_err = _fetch_supabase_rows()
+        if not sb_err and sb_rows is not None:
+            for r in sb_rows:
+                rid = int(r.get("id") or 0)
+                if rid and rid in deleted_set:
+                    continue
+                fp = _trade_fingerprint(r)
+                merged_map[fp] = r
 
-    local_rows = [r for r in local_rows if int(r["id"]) not in deleted_set]
-    deduped, dup_ids = _dedupe_rows(local_rows)
-    if dup_ids:
-        store["trades"] = deduped
-        _write_local_store(store)
+    for r in local_rows:
+        rid = int(r.get("id") or 0)
+        if rid and rid in deleted_set:
+            continue
+        fp = _trade_fingerprint(r)
+        if fp not in merged_map:
+            merged_map[fp] = r
+
+    combined = list(merged_map.values()) if (force_supabase or not local_rows) else local_rows
+    deduped, _ = _dedupe_rows(combined)
+    store["trades"] = deduped
+    _write_local_store(store)
     return deduped
 
 
-def add_or_update_trade(payload: dict) -> dict:
+def add_or_update_trade(payload: dict, row_id: int | None = None) -> dict:
+    if row_id is not None and payload.get("id") is None:
+        payload = dict(payload)
+        payload["id"] = row_id
     store = _read_local_store()
     trades = [_normalize_row(r, fallback_id=i + 1) for i, r in enumerate(store["trades"])]
     deleted_set = {int(x) for x in store.get("deleted_ids") or [] if str(x).isdigit()}
@@ -515,12 +543,20 @@ def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) 
     lines = csv_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     header_idx = None
     for idx, line in enumerate(lines):
-        low = line.lower()
-        if "symbol" in low and ("gross" in low or "p&l" in low or "pnl" in low or "buy" in low):
+        cleaned = line.replace('"', "").replace("'", "").strip().lower()
+        tokens = [t.strip() for t in cleaned.split(",")]
+        has_sym = any("symbol" in t or "scrip" in t or "instrument" in t for t in tokens)
+        has_trade_col = any("gross" in t or "p&l" in t or "pnl" in t or "buy qty" in t or "qty" in t for t in tokens)
+        if has_sym and has_trade_col:
             header_idx = idx
             break
 
     if header_idx is None:
+        low_all = csv_text.lower()
+        if "transaction type" in low_all and "running balance" in low_all:
+            return {"ok": False, "error": "Detected FYERS Ledger CSV ? import via Capital Cash Flows / Ledger importer."}
+        if "realised p&l summary" in low_all or "expenses summary" in low_all:
+            return {"ok": False, "error": "Detected FYERS Tax P&L summary CSV (no individual trade rows to import)."}
         return {"ok": False, "error": "Could not locate trade table header in FYERS CSV."}
 
     report_date = _extract_report_date(lines[:header_idx], trade_date_fallback or today_ist_str())
@@ -605,7 +641,7 @@ def import_fyers_pnl_csv(csv_text: str, trade_date_fallback: str | None = None) 
         elif isinstance(_save_res, dict) and _save_res.get("supabase_error"):
             supabase_errors.append(str(_save_res["supabase_error"]))
 
-    rows = list_trades(force_supabase=False)
+    rows = list_trades(force_supabase=True)
     summary = build_pnl_summary(rows)
     return {
         "ok": True,
@@ -656,6 +692,283 @@ def sync_with_supabase() -> dict:
     return {"ok": True, "error": None, "count": len(final_rows)}
 
 
+
+def _normalize_fund_flow(raw: dict, fallback_id: int = 1) -> dict:
+    raw = raw or {}
+    try:
+        fid = int(raw.get("id") or fallback_id)
+    except Exception:
+        fid = fallback_id
+    if fid <= 0:
+        fid = fallback_id
+    ftype = str(raw.get("flow_type") or "INFUSION").strip().upper()
+    if ftype not in ("INFUSION", "WITHDRAWAL"):
+        ftype = "INFUSION"
+    try:
+        amt = abs(float(raw.get("amount") or 0.0))
+    except Exception:
+        amt = 0.0
+    edate = str(raw.get("entry_date") or datetime.now(IST).strftime("%Y-%m-%d")).strip()[:10]
+    return {
+        "id": fid,
+        "entry_date": edate,
+        "flow_type": ftype,
+        "amount": round(amt, 2),
+        "mode": str(raw.get("mode") or "").strip(),
+        "notes": str(raw.get("notes") or "").strip(),
+        "updated_at": str(raw.get("updated_at") or _now_ist_iso()),
+    }
+
+
+def _pg_fetch_fund_flows() -> tuple[list[dict], str | None]:
+    conn, err = _pg_connect()
+    if err or conn is None:
+        return [], err
+    try:
+        _ensure_pg_table(conn)
+        with conn.cursor() as cur:
+            cur.execute(
+                "select id, entry_date, flow_type, amount, mode, notes, updated_at "
+                "from public.real_trade_fund_flows order by entry_date desc, id desc"
+            )
+            cols = [d[0] for d in cur.description]
+            rows = [_normalize_fund_flow(dict(zip(cols, r)), fallback_id=i + 1) for i, r in enumerate(cur.fetchall())]
+        return rows, None
+    except Exception as exc:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return [], str(exc)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _pg_upsert_fund_flow(flow: dict) -> tuple[bool, str | None]:
+    conn, err = _pg_connect()
+    if err or conn is None:
+        return False, err
+    try:
+        _ensure_pg_table(conn)
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                insert into public.real_trade_fund_flows (id, entry_date, flow_type, amount, mode, notes, updated_at)
+                values (%s, %s, %s, %s, %s, %s, %s)
+                on conflict (id) do update set
+                  entry_date = excluded.entry_date,
+                  flow_type = excluded.flow_type,
+                  amount = excluded.amount,
+                  mode = excluded.mode,
+                  notes = excluded.notes,
+                  updated_at = excluded.updated_at
+                """,
+                (
+                    flow["id"],
+                    flow["entry_date"],
+                    flow["flow_type"],
+                    flow["amount"],
+                    flow["mode"],
+                    flow["notes"],
+                    flow["updated_at"],
+                ),
+            )
+        conn.commit()
+        return True, None
+    except Exception as exc:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return False, str(exc)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _pg_delete_fund_flow(flow_id: int) -> tuple[bool, str | None]:
+    conn, err = _pg_connect()
+    if err or conn is None:
+        return False, err
+    try:
+        _ensure_pg_table(conn)
+        with conn.cursor() as cur:
+            cur.execute("delete from public.real_trade_fund_flows where id = %s", (int(flow_id),))
+        conn.commit()
+        return True, None
+    except Exception as exc:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return False, str(exc)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def list_fund_flows(force_supabase: bool = True) -> list[dict]:
+    store = _read_local_store()
+    raw_flows = store.get("fund_flows") if isinstance(store.get("fund_flows"), list) else []
+    local_flows = [_normalize_fund_flow(r, fallback_id=i + 1) for i, r in enumerate(raw_flows)]
+    deleted_ids = {int(x) for x in (store.get("deleted_fund_ids") or []) if str(x).isdigit()}
+
+    if force_supabase:
+        sb_flows, sb_err = _pg_fetch_fund_flows()
+        if not sb_err:
+            merged: dict[int, dict] = {}
+            for f in sb_flows:
+                if int(f["id"]) not in deleted_ids:
+                    merged[int(f["id"])] = f
+            for f in local_flows:
+                fid = int(f["id"])
+                if fid not in deleted_ids and fid not in merged:
+                    merged[fid] = f
+            out = sorted(merged.values(), key=lambda x: (x["entry_date"], x["id"]), reverse=True)
+            store["fund_flows"] = out
+            _write_local_store(store)
+            return out
+
+    out = [f for f in local_flows if int(f["id"]) not in deleted_ids]
+    out.sort(key=lambda x: (x["entry_date"], x["id"]), reverse=True)
+    return out
+
+
+def add_or_update_fund_flow(payload: dict, flow_id: int | None = None) -> dict:
+    flows = list_fund_flows(force_supabase=True)
+    store = _read_local_store()
+    deleted_ids = {int(x) for x in (store.get("deleted_fund_ids") or []) if str(x).isdigit()}
+
+    raw_id = flow_id if flow_id is not None else payload.get("id")
+    fid = int(raw_id) if raw_id not in (None, "", "null") and str(raw_id).isdigit() else None
+    if fid is None:
+        fid = max([int(f["id"]) for f in flows], default=0) + 1
+
+    existing = next((f for f in flows if int(f["id"]) == fid), None)
+    merged_src = dict(existing or {})
+    merged_src.update({k: v for k, v in (payload or {}).items() if v is not None})
+    merged_src["id"] = fid
+    merged_src["updated_at"] = _now_ist_iso()
+
+    item = _normalize_fund_flow(merged_src, fallback_id=fid)
+    deleted_ids.discard(fid)
+
+    next_flows = [f for f in flows if int(f["id"]) != fid]
+    next_flows.append(item)
+    next_flows.sort(key=lambda x: (x["entry_date"], x["id"]), reverse=True)
+
+    store["fund_flows"] = next_flows
+    store["deleted_fund_ids"] = sorted(deleted_ids)
+    _write_local_store(store)
+
+    synced, sb_err = _pg_upsert_fund_flow(item)
+    return {"flow": item, "synced_supabase": synced, "supabase_error": sb_err}
+
+
+def delete_fund_flow(flow_id: int) -> bool:
+    fid = int(flow_id)
+    flows = list_fund_flows(force_supabase=True)
+    store = _read_local_store()
+    deleted_ids = {int(x) for x in (store.get("deleted_fund_ids") or []) if str(x).isdigit()}
+    deleted_ids.add(fid)
+
+    remaining = [f for f in flows if int(f["id"]) != fid]
+    store["fund_flows"] = remaining
+    store["deleted_fund_ids"] = sorted(deleted_ids)
+    _write_local_store(store)
+
+    _pg_delete_fund_flow(fid)
+    return True
+
+
+
+def _parse_fyers_ledger_date(raw_date: str) -> str:
+    s = str(raw_date or "").strip()
+    for fmt in ("%d %b %Y", "%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+        except Exception:
+            continue
+    return today_ist_str()
+
+
+def import_fyers_ledger_funds_csv(csv_text: str) -> dict:
+    lines = [ln.strip() for ln in str(csv_text or "").splitlines()]
+    header_idx = None
+    for idx, ln in enumerate(lines):
+        if ln.lower().startswith("date,transaction type,description"):
+            header_idx = idx
+            break
+    if header_idx is None:
+        return {"added": 0, "skipped": 0, "error": "Ledger table header not found"}
+
+    body_text = "\n".join(lines[header_idx:])
+    reader = csv.DictReader(io.StringIO(body_text))
+    existing = list_fund_flows(force_supabase=False)
+    existing_keys = {
+        (
+            str(f.get("entry_date") or "")[:10],
+            str(f.get("flow_type") or "").upper(),
+            round(float(f.get("amount") or 0.0), 2),
+            str(f.get("notes") or "").strip(),
+        )
+        for f in existing
+    }
+
+    added_count = 0
+    skipped_count = 0
+    for row in reader:
+        if not row:
+            continue
+        ttype = str(row.get("Transaction type") or "").strip().lower()
+        if ttype not in ("funds added", "funds withdrawn"):
+            continue
+        flow_type = "INFUSION" if ttype == "funds added" else "WITHDRAWAL"
+        amt_raw = row.get("Credit amount") if flow_type == "INFUSION" else row.get("Debit amount")
+        amt_val = _to_float(amt_raw, 0.0) or 0.0
+        if amt_val <= 0:
+            continue
+        edate = _parse_fyers_ledger_date(row.get("Date") or "")
+        desc = str(row.get("Description") or "").strip()
+        note = f"FYERS Ledger: {desc}" if desc else "FYERS Ledger"
+        key = (edate, flow_type, round(float(amt_val), 2), note)
+        if key in existing_keys:
+            skipped_count += 1
+            continue
+        add_or_update_fund_flow({
+            "entry_date": edate,
+            "flow_type": flow_type,
+            "amount": round(float(amt_val), 2),
+            "mode": "FYERS Ledger",
+            "notes": note,
+        })
+        existing_keys.add(key)
+        added_count += 1
+
+    flows = list_fund_flows(force_supabase=False)
+    return {"added": added_count, "skipped": skipped_count, "funds": flows, "fund_summary": build_fund_summary(flows)}
+
+
+def build_fund_summary(flows: list[dict] | None = None) -> dict:
+    items = flows if flows is not None else list_fund_flows(force_supabase=False)
+    infused = sum(float(f.get("amount") or 0.0) for f in items if str(f.get("flow_type")).upper() == "INFUSION")
+    withdrawn = sum(float(f.get("amount") or 0.0) for f in items if str(f.get("flow_type")).upper() == "WITHDRAWAL")
+    net_capital = infused - withdrawn
+    return {
+        "count": len(items),
+        "total_infused": round(infused, 2),
+        "total_withdrawn": round(withdrawn, 2),
+        "net_capital": round(net_capital, 2),
+    }
+
+
 def build_pnl_summary(rows: list[dict] | None = None) -> dict:
     items = list(rows if rows is not None else list_trades())
     chron = sorted(items, key=lambda r: (str(r.get("trade_date") or ""), int(r.get("id") or 0)))
@@ -665,6 +978,8 @@ def build_pnl_summary(rows: list[dict] | None = None) -> dict:
     total_charges = 0.0
     pending_net_count = 0
     offering_total = 0.0
+    offering_settled_total = 0.0
+    offering_provisional_total = 0.0
 
     daily_map: dict[str, dict] = {}
     for r in chron:
@@ -683,6 +998,10 @@ def build_pnl_summary(rows: list[dict] | None = None) -> dict:
         else:
             pending_net_count += 1
         offering_total += off_val
+        if has_net:
+            offering_settled_total += off_val
+        else:
+            offering_provisional_total += off_val
 
         bucket = daily_map.setdefault(d, {"date": d, "mtm": 0.0, "net": 0.0, "charges": 0.0, "offering": 0.0})
         bucket["mtm"] += mtm
@@ -711,12 +1030,22 @@ def build_pnl_summary(rows: list[dict] | None = None) -> dict:
             "cum_offering": cum_offering,
         })
 
+    _fs = build_fund_summary()
+    _rec_eq = round(float(_fs.get("net_capital") or 0.0) + round(total_net_settled, 2), 2)
+    _fs = build_fund_summary()
+    _net_cap = float(_fs.get("net_capital") or 0.0)
+    _rec_eq = round(_net_cap + round(total_net_settled, 2), 2)
+    _mtm_eq = round(_net_cap + round(total_mtm, 2), 2)
     return {
-        "trade_count": len(items),
         "total_mtm": round(total_mtm, 2),
         "total_net_settled": round(total_net_settled, 2),
         "total_charges": round(total_charges, 2),
-        "pending_net_count": pending_net_count,
+        "pending_net_count": int(pending_net_count),
         "offering_total": round(offering_total, 2),
+        "offering_settled_total": round(offering_settled_total, 2),
+        "offering_provisional_total": round(offering_provisional_total, 2),
         "series": series,
+        "funds": _fs,
+        "reconciled_equity": _rec_eq,
+        "indicative_mtm_equity": _mtm_eq,
     }

@@ -205,7 +205,7 @@
     <h2>Periodic FYERS Realised P&amp;L CSV Import (Auto-Deduplicated)</h2>
     <div class="sub" style="margin-bottom:12px;">Choose a downloaded FYERS Realised P&amp;L CSV file and click <strong>Import CSV &amp; Sync</strong>. Duplicate trades are skipped automatically and charts/totals refresh right away.</div>
     <div class="actions" style="margin-top:0;">
-      <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+      <input type="file" id="csvFileInput" accept=".csv,text/csv" multiple />
       <button type="button" class="btn btn-primary" id="uploadCsvBtn">Import CSV &amp; Sync</button>
       <span class="sub" id="uploadStatusMsg">Ready ? choose a .csv file.</span>
     </div>
@@ -214,7 +214,7 @@
   <div class="grid-2">
     <div class="card">
       <div class="card-head">
-        <h2>Line Chart ? Cumulative MTM vs. Settled Net P/L</h2>
+        <h2>Bar Chart ? Cumulative MTM vs. Settled Net P/L</h2>
         <button type="button" class="btn" data-expand-chart="line">Expand Popup</button>
       </div>
       <canvas id="pnlCurveChart" height="195"></canvas>
@@ -222,7 +222,7 @@
 
     <div class="card">
       <div class="card-head">
-        <h2>Area Chart ? Cumulative MTM Growth Trajectory</h2>
+        <h2>Bar Chart ? Cumulative MTM Growth Trajectory</h2>
         <button type="button" class="btn" data-expand-chart="area">Expand Popup</button>
       </div>
       <canvas id="areaEquityChart" height="195"></canvas>
@@ -311,9 +311,13 @@
       <div><strong>Filtered Trades:</strong> <span id="fCount">0</span></div>
       <div><strong>Win Rate:</strong> <span id="fWinRate">0.0%</span> (<span class="green-txt" id="fWins">0W</span> / <span class="red-txt" id="fLosses">0L</span>)</div>
       <div><strong>Filtered MTM:</strong> <span id="fMtm">0.00</span></div>
-      <div><strong>Filtered Net P/L:</strong> <span class="green-txt" id="fNet">0.00</span></div>
+      <div><strong>Filtered Net P/L:</strong> <span id="fNet">0.00</span></div>
       <div><strong>Filtered Charges:</strong> <span id="fCharges">0.00</span></div>
       <div><strong>Filtered 20% Offering:</strong> <span class="gold-txt" id="fOffering">0.00</span></div>
+      <div><strong id="fInfusedLabel">Infused (+):</strong> <span class="green-txt" id="fInfused">0.00</span></div>
+      <div><strong id="fWithdrawnLabel">Withdrawn (-):</strong> <span class="red-txt" id="fWithdrawn">0.00</span></div>
+      <div><strong id="fNetCapLabel">Net Capital:</strong> <span id="fNetCapital">0.00</span></div>
+      <div><strong>Reconciled Equity:</strong> <span id="fReconciled">0.00</span></div>
     </div>
 
     <div class="tbl-wrap">
@@ -336,6 +340,73 @@
         <tbody id="tradeRowsBody"></tbody>
       </table>
     </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px;" id="fundFlowCard">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+    <div>
+      <h2 style="margin:0;font-size:1.1rem;" id="fundFormTitle">Capital Cash Flows ? Infused &amp; Withdrawal Ledger</h2>
+      <div class="sub">Tracked separately from Trading P&amp;L so deposits and withdrawals never distort trade performance.</div>
+    </div>
+    <span class="sub" id="fundSyncStatus"></span>
+  </div>
+
+  <div class="summary-strip" id="fundSummaryStrip" style="margin-bottom:14px;">
+    <div><strong>Realized Trade P&amp;L:</strong> <span id="fsTradeNet">0.00</span></div>
+    <div><strong>Total Infused (+):</strong> <span class="green-txt" id="fsInfused">0.00</span></div>
+    <div><strong>Total Withdrawn (-):</strong> <span class="red-txt" id="fsWithdrawn">0.00</span></div>
+    <div><strong>Net Capital:</strong> <span id="fsNetCapital">0.00</span></div>
+    <div><strong>Reconciled Equity (Net):</strong> <span id="fsReconciledEquity">0.00</span></div>
+    <div><strong>Indicative Equity (MTM):</strong> <span id="fsIndicativeEquity">0.00</span></div>
+    <div><strong>Settled / Prov Offering:</strong> <span class="gold-txt" id="fsOfferingSplit">0.00 / 0.00</span></div>
+  </div>
+
+  <form id="fundFlowForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin-bottom:14px;">
+    <input type="hidden" id="fundFlowId" value="" />
+    <label>
+      Date
+      <input type="date" id="fundDate" value="{{ today_ist }}" required />
+    </label>
+    <label>
+      Type
+      <select id="fundType">
+        <option value="INFUSION">Infusion (+)</option>
+        <option value="WITHDRAWAL">Withdrawal (-)</option>
+      </select>
+    </label>
+    <label>
+      Amount (INR)
+      <input type="number" step="0.01" min="0.01" id="fundAmount" placeholder="0.00" required />
+    </label>
+    <label>
+      Mode / Ref
+      <input type="text" id="fundMode" placeholder="UPI / NEFT / Bank" />
+    </label>
+    <label>
+      Notes
+      <input type="text" id="fundNotes" placeholder="Optional note" />
+    </label>
+    <div class="actions" style="margin:0;">
+      <button type="submit" class="btn btn-primary" id="saveFundBtn">Save Fund Entry</button>
+      <button type="button" class="btn" id="resetFundBtn">Clear</button>
+    </div>
+  </form>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Amount</th>
+          <th>Mode / Ref</th>
+          <th>Notes</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="fundRowsBody"></tbody>
+    </table>
   </div>
 </div>
 
@@ -429,7 +500,7 @@
 
     if (key === "line") {
       return {
-        type: "line",
+        type: "bar",
         data: {
           labels,
           datasets: [
@@ -447,7 +518,7 @@
 
     if (key === "area") {
       return {
-        type: "line",
+        type: "bar",
         data: {
           labels,
           datasets: [
@@ -456,7 +527,7 @@
               data: list.map(s => s.cum_mtm),
               borderColor: "#c084fc",
               backgroundColor: "rgba(192, 132, 252, 0.28)",
-              fill: true,
+              fill: false,
               tension: 0.3
             }
           ]
@@ -671,17 +742,58 @@
         ? `Showing ${visible} of ${currentRows.length} trade(s) (${parts.join(" ? ")})`
         : `Showing all ${currentRows.length} trade(s)`;
     }
-  }
+  
+    const dateVal = document.getElementById("filterDate") ? document.getElementById("filterDate").value : "";
+    const matchingFlows = Array.isArray(currentFunds)
+      ? currentFunds.filter(fl => !dateVal || String(fl.entry_date || "").slice(0, 10) === dateVal)
+      : [];
+    let fInf = 0;
+    let fWdr = 0;
+    matchingFlows.forEach(fl => {
+      const amt = Math.abs(Number(fl.amount || 0));
+      if (String(fl.flow_type || "").toUpperCase() === "WITHDRAWAL") fWdr += amt;
+      else fInf += amt;
+    });
+    const fNetCap = fInf - fWdr;
+    const fRecEq = fNetCap + fNet;
+
+    const lblInf = document.getElementById("fInfusedLabel");
+    const lblWdr = document.getElementById("fWithdrawnLabel");
+    const lblCap = document.getElementById("fNetCapLabel");
+    if (lblInf) lblInf.textContent = dateVal ? `Infused (${dateVal}) (+):` : "Infused (+):";
+    if (lblWdr) lblWdr.textContent = dateVal ? `Withdrawn (${dateVal}) (-):` : "Withdrawn (-):";
+    if (lblCap) lblCap.textContent = dateVal ? `Net Flow (${dateVal}):` : "Net Capital:";
+
+    const elFInf = document.getElementById("fInfused");
+    const elFWdr = document.getElementById("fWithdrawn");
+    const elFCap = document.getElementById("fNetCapital");
+    const elFRec = document.getElementById("fReconciled");
+    if (elFInf) elFInf.textContent = fmt(fInf);
+    if (elFWdr) elFWdr.textContent = fmt(fWdr);
+    if (elFCap) {
+      elFCap.textContent = fmt(fNetCap);
+      elFCap.classList.remove("green-txt", "red-txt");
+      if (fNetCap > 0) elFCap.classList.add("green-txt");
+      else if (fNetCap < 0) elFCap.classList.add("red-txt");
+    }
+    if (elFRec) {
+      elFRec.textContent = fmt(fRecEq);
+      elFRec.classList.remove("green-txt", "red-txt");
+      if (fRecEq > 0) elFRec.classList.add("green-txt");
+      else if (fRecEq < 0) elFRec.classList.add("red-txt");
+    }
+}
 
   function renderTableAndSummary(rows, summary) {
     currentRows = Array.isArray(rows) ? rows : [];
     currentSummary = summary || {};
     const s = currentSummary;
 
+    const actualPendingCount = currentRows.filter(r => r.net_pnl === null || r.net_pnl === undefined || r.net_pnl === "").length;
     document.getElementById("kpiMtm").textContent = fmt(s.total_mtm ?? 0);
     document.getElementById("kpiNet").textContent = fmt(s.total_net_settled ?? 0);
     document.getElementById("kpiCharges").textContent = fmt(s.total_charges ?? 0);
-    document.getElementById("kpiPending").textContent = String(s.pending_net_count ?? 0);
+    document.getElementById("kpiPending").textContent = String(actualPendingCount);
     document.getElementById("kpiOffering").textContent = fmt(s.offering_total ?? 0);
 
     const tbody = document.getElementById("tradeRowsBody");
@@ -743,6 +855,146 @@
     syncDateSelectOptions(currentRows);
     applyRowFilters();
     renderCharts(currentRows, currentSummary);
+    renderFundSummaryAndTable(currentFunds, currentSummary);
+  }
+
+  let currentFunds = [];
+
+  function renderFundSummaryAndTable(funds, summary) {
+    const list = Array.isArray(funds) ? funds : [];
+    currentFunds = list;
+    const s = summary || {};
+    const fs = s.funds || {};
+
+    let infused = Number(fs.total_infused);
+    let withdrawn = Number(fs.total_withdrawn);
+    if (!Number.isFinite(infused) || !Number.isFinite(withdrawn)) {
+      infused = 0;
+      withdrawn = 0;
+      list.forEach(item => {
+        const amt = Math.abs(Number(item.amount || 0));
+        if (String(item.flow_type || "").toUpperCase() === "WITHDRAWAL") withdrawn += amt;
+        else infused += amt;
+      });
+    }
+    const netCap = Number.isFinite(Number(fs.net_capital)) ? Number(fs.net_capital) : (infused - withdrawn);
+    const tradeNet = Number(s.total_net_settled ?? 0);
+    const reconciled = Number.isFinite(Number(s.reconciled_equity)) ? Number(s.reconciled_equity) : (netCap + tradeNet);
+
+    const elTradeNet = document.getElementById("fsTradeNet");
+    const elInfused = document.getElementById("fsInfused");
+    const elWithdrawn = document.getElementById("fsWithdrawn");
+    const elNetCap = document.getElementById("fsNetCapital");
+    const elRec = document.getElementById("fsReconciledEquity");
+
+    if (elTradeNet) elTradeNet.textContent = fmt(tradeNet);
+    if (elInfused) elInfused.textContent = fmt(infused);
+    if (elWithdrawn) elWithdrawn.textContent = fmt(withdrawn);
+    if (elNetCap) elNetCap.textContent = fmt(netCap);
+    if (elRec) elRec.textContent = fmt(reconciled);
+
+    const tbody = document.getElementById("fundRowsBody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    list.forEach(item => {
+      const isWithdraw = String(item.flow_type || "").toUpperCase() === "WITHDRAWAL";
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${item.entry_date || ""}</td>
+        <td>${isWithdraw ? '<span class="badge badge-warn">WITHDRAWAL</span>' : '<span class="badge badge-ok">INFUSION</span>'}</td>
+        <td class="${isWithdraw ? "red-txt" : "green-txt"}">${isWithdraw ? "-" : "+"}${fmt(item.amount)}</td>
+        <td>${item.mode || ""}</td>
+        <td>${item.notes || ""}</td>
+        <td>
+          <button type="button" class="btn" data-fedit="${item.id}">Edit</button>
+          <button type="button" class="btn" data-fdel="${item.id}">Delete</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("[data-fedit]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const fid = Number(btn.getAttribute("data-fedit"));
+        const item = currentFunds.find(x => Number(x.id) === fid);
+        if (!item) return;
+        document.getElementById("fundFlowId").value = item.id;
+        document.getElementById("fundDate").value = item.entry_date || "";
+        document.getElementById("fundType").value = item.flow_type || "INFUSION";
+        document.getElementById("fundAmount").value = item.amount ?? "";
+        document.getElementById("fundMode").value = item.mode || "";
+        document.getElementById("fundNotes").value = item.notes || "";
+        document.getElementById("fundFormTitle").textContent = `Edit Fund Entry #${item.id}`;
+        document.getElementById("saveFundBtn").textContent = "Update Fund Entry";
+      });
+    });
+
+    tbody.querySelectorAll("[data-fdel]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const fid = Number(btn.getAttribute("data-fdel"));
+        const resp = await fetch(`/api/real-pnl/funds/${fid}`, { method: "DELETE" });
+        const data = await resp.json();
+        if (data.ok) {
+          currentSummary = Object.assign({}, currentSummary, data.summary || {});
+          renderFundSummaryAndTable(data.funds || [], currentSummary);
+        }
+      });
+    });
+  }
+
+  function resetFundForm() {
+    document.getElementById("fundFlowId").value = "";
+    document.getElementById("fundAmount").value = "";
+    document.getElementById("fundMode").value = "";
+    document.getElementById("fundNotes").value = "";
+    document.getElementById("fundFormTitle").textContent = "Capital Cash Flows ? Infused & Withdrawal Ledger";
+    document.getElementById("saveFundBtn").textContent = "Save Fund Entry";
+  }
+
+  async function refreshFundsFromServer() {
+    try {
+      const resp = await fetch("/api/real-pnl/funds");
+      const data = await resp.json();
+      if (data && data.ok) {
+        currentSummary = Object.assign({}, currentSummary, data.summary || {});
+        renderFundSummaryAndTable(data.funds || [], currentSummary);
+      }
+    } catch (_) {}
+  }
+
+  const fundFormEl = document.getElementById("fundFlowForm");
+  if (fundFormEl) {
+    fundFormEl.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const payload = {
+        id: document.getElementById("fundFlowId").value || null,
+        entry_date: document.getElementById("fundDate").value,
+        flow_type: document.getElementById("fundType").value,
+        amount: document.getElementById("fundAmount").value,
+        mode: document.getElementById("fundMode").value,
+        notes: document.getElementById("fundNotes").value,
+      };
+      const resp = await fetch("/api/real-pnl/funds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (data && data.ok) {
+        const st = document.getElementById("fundSyncStatus");
+        if (st) {
+          st.textContent = data.synced_supabase ? "Synced with Supabase" : "Saved locally";
+        }
+        resetFundForm();
+        currentSummary = Object.assign({}, currentSummary, data.summary || {});
+        renderFundSummaryAndTable(data.funds || [], currentSummary);
+      }
+    });
+  }
+
+  const resetFundBtnEl = document.getElementById("resetFundBtn");
+  if (resetFundBtnEl) {
+    resetFundBtnEl.addEventListener("click", resetFundForm);
   }
 
   function resetForm() {
@@ -939,7 +1191,81 @@
 
   updateLiveCalc();
   renderTableAndSummary({{ rows | tojson }}, {{ summary | tojson }});
+  refreshFundsFromServer();
 })();
+
+// Multi-file CSV upload & sync handler for #uploadCsvBtn / #csvFileInput
+(function attachMultiCsvUpload() {
+  const btn = document.getElementById("uploadCsvBtn");
+  const inp = document.getElementById("csvFileInput");
+  const statusEl = document.getElementById("uploadStatusMsg");
+  if (!btn || !inp) return;
+
+  const freshBtn = btn.cloneNode(true);
+  btn.parentNode.replaceChild(freshBtn, btn);
+
+  freshBtn.addEventListener("click", async () => {
+    const files = inp.files ? Array.from(inp.files) : [];
+    if (!files.length) {
+      if (statusEl) statusEl.textContent = "Please choose one or more FYERS .csv files first.";
+      return;
+    }
+
+    freshBtn.disabled = true;
+    let tradesAdded = 0;
+    let tradesSkipped = 0;
+    let fundsAdded = 0;
+    let fundsSkipped = 0;
+    let taxCount = 0;
+    const errors = [];
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        if (statusEl) statusEl.textContent = `Importing (${i + 1}/${files.length}): ${f.name}...`;
+        const txt = await f.text();
+
+        const res = await fetch("/api/real-pnl/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ csv_text: txt, filename: f.name }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          errors.push(`${f.name}: ${data.error || "Import failed"}`);
+          continue;
+        }
+
+        if (data.file_kind === "ledger") {
+          fundsAdded += Number(data.funds_added ?? data.added ?? 0);
+          fundsSkipped += Number(data.funds_skipped ?? data.skipped ?? 0);
+        } else if (data.file_kind === "tax_pnl") {
+          taxCount += 1;
+        } else {
+          tradesAdded += Number(data.imported_count ?? data.added ?? 0);
+          tradesSkipped += Number(data.skipped_dups ?? data.skipped ?? 0);
+        }
+      }
+
+      if (typeof loadTradesAndSummary === "function") await loadTradesAndSummary();
+      if (typeof loadFundFlows === "function") await loadFundFlows();
+
+      const parts = [];
+      parts.push(`Trades: +${tradesAdded} added, ${tradesSkipped} dup skipped`);
+      if (fundsAdded || fundsSkipped) parts.push(`Funds: +${fundsAdded} added, ${fundsSkipped} dup skipped`);
+      if (taxCount) parts.push(`Tax P&L summary: ${taxCount} checked`);
+      if (errors.length) parts.push(`Issues: ${errors.join(" | ")}`);
+
+      if (statusEl) statusEl.textContent = `Done (${files.length} file(s)) ? ${parts.join(" | ")}`;
+      inp.value = "";
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `Upload error: ${err && err.message ? err.message : err}`;
+    } finally {
+      freshBtn.disabled = false;
+    }
+  });
+})();
+
 </script>
 </body>
 </html>
