@@ -180,6 +180,7 @@ def _build_session() -> fyersModel.SessionModel:
         redirect_uri=creds["redirect_uri"],
         response_type="code",
         grant_type="authorization_code",
+        state="allindex",
     )
 
 
