@@ -102,6 +102,23 @@ def _save_token_to_db(client_id: str, token: str, session_date: str, updated_at_
         print(f"[Fyers DB token error] {exc}")
 
 
+def _is_fyers_token_current(saved_at_str: str | None, session_date_str: str | None) -> bool:
+    from datetime import timedelta
+    now_ist = datetime.now(IST)
+    six_thirty = datetime.combine(now_ist.date(), datetime.min.time(), tzinfo=IST).replace(hour=6, minute=30)
+    cutoff = six_thirty if now_ist >= six_thirty else (six_thirty - timedelta(days=1))
+    if saved_at_str:
+        try:
+            dt = datetime.fromisoformat(str(saved_at_str).strip())
+            dt = dt.replace(tzinfo=IST) if dt.tzinfo is None else dt.astimezone(IST)
+            return dt >= cutoff
+        except Exception:
+            pass
+    if session_date_str:
+        return str(session_date_str).strip() == cutoff.strftime("%Y-%m-%d")
+    return False
+
+
 def _load_token_from_db(client_id: str) -> str:
     url = _get_db_url()
     if not url or not client_id:
@@ -118,41 +135,39 @@ def _load_token_from_db(client_id: str) -> str:
                     "updated_at_ist TEXT)"
                 )
                 cur.execute(
-                    "SELECT access_token FROM fyers_tokens WHERE client_id = %s",
+                    "SELECT access_token, session_date, updated_at_ist FROM fyers_tokens WHERE client_id = %s",
                     (client_id,),
                 )
                 row = cur.fetchone()
                 if row and row[0]:
-                    return str(row[0]).strip()
+                    tok = str(row[0]).strip()
+                    if _is_fyers_token_current(row[2], row[1]):
+                        return tok
+                    print(f"[Fyers DB token] Token for {client_id} predates 06:30 AM IST session cutoff; re-auth required.")
     except Exception as exc:
         print(f"[Fyers DB token error] {exc}")
     return ""
 
 
 def load_access_token() -> str:
-    for path in _candidate_token_paths():
-        if path.exists():
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-                token = (data.get("access_token") or "").strip()
-                if token:
-                    os.environ["FYERS_ACCESS_TOKEN"] = token
-                    return token
-            except Exception:
-                continue
     cid = (os.getenv("FYERS_APP_ID") or os.getenv("FYERS_CLIENT_ID") or "").strip()
     if cid:
         db_tok = _load_token_from_db(cid)
         if db_tok:
             os.environ["FYERS_ACCESS_TOKEN"] = db_tok
             return db_tok
-    _cid = (os.getenv("FYERS_APP_ID") or os.getenv("FYERS_CLIENT_ID") or "").strip()
-    if _cid:
-        _db_tok = _load_token_from_db(_cid)
-        if _db_tok:
-            os.environ["FYERS_ACCESS_TOKEN"] = _db_tok
-            return _db_tok
-    return ""
+    for path in _candidate_token_paths():
+        if path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                token = (data.get("access_token") or "").strip()
+                if token and _is_fyers_token_current(data.get("saved_at_ist"), data.get("session_date")):
+                    os.environ["FYERS_ACCESS_TOKEN"] = token
+                    return token
+            except Exception:
+                continue
+    env_tok = (os.getenv("FYERS_ACCESS_TOKEN") or os.getenv("FYERS_TOKEN") or "").strip()
+    return env_tok
 
 
 def _build_session() -> fyersModel.SessionModel:

@@ -16,9 +16,22 @@ for env_path in [Path("C:/AllIndicesBacktest/live_signal_app/.env"), Path("C:/Al
                 k, v = s.split("=", 1)
                 os.environ[k.strip()] = v.strip().strip('"').strip("'")
 
+import sys
+if "C:\AllIndicesBacktest" not in sys.path:
+    sys.path.insert(0, "C:\AllIndicesBacktest")
+if "C:\AllIndicesBacktest\live_signal_app" not in sys.path:
+    sys.path.insert(0, "C:\AllIndicesBacktest\live_signal_app")
+try:
+    from live_signal_app.fyers_auth import load_access_token as _load_fyers_token
+except Exception:
+    _load_fyers_token = None
+
 client_id = (os.environ.get("FYERS_CLIENT_ID") or os.environ.get("FYERS_APP_ID") or "").strip()
-raw_token = (os.environ.get("FYERS_ACCESS_TOKEN") or os.environ.get("FYERS_TOKEN") or "").strip()
-access_token = f"{client_id}:{raw_token}" if (":" not in raw_token and client_id) else raw_token
+raw_token = (_load_fyers_token() if callable(_load_fyers_token) else "").strip() or (
+    os.environ.get("FYERS_ACCESS_TOKEN") or os.environ.get("FYERS_TOKEN") or ""
+).strip()
+clean_token = raw_token.split(":", 1)[-1].strip() if raw_token.startswith(f"{client_id}:") and client_id else raw_token
+access_token = f"{client_id}:{clean_token}" if (":" not in clean_token and client_id and clean_token) else clean_token
 
 # 2. Initialize COM on main thread and attach to (or open) D:\Fyers one book.xlsm
 pythoncom.CoInitialize()
