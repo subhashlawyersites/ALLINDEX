@@ -1205,37 +1205,17 @@
         if (bar) bar.style.width = `${Math.min(94, barPct)}%`;
       }
 
-      window.showSlowLoader = function(message) {
-        activeCount += 1;
-        const titleEl = document.getElementById("slowLoadTitle");
-        if (titleEl && message) titleEl.textContent = message;
-        if (showTimer) return;
-        showTimer = setTimeout(() => {
-          const ov = document.getElementById("slowLoadOverlay");
-          if (ov && activeCount > 0) {
-            barPct = 24;
-            renderBar();
-            ov.style.display = "flex";
-            barTimer = setInterval(() => {
-              barPct = barPct < 60 ? barPct + 9 : barPct + (94 - barPct) * 0.12;
-              renderBar();
-            }, 350);
-          }
-        }, SLOW_THRESHOLD_MS);
+      window.showSlowLoader = function(_message) {
+        const ov = document.getElementById("slowLoadOverlay");
+        if (ov) ov.style.display = "none";
       };
 
-      window.hideSlowLoader = function(force) {
-        activeCount = force ? 0 : Math.max(0, activeCount - 1);
-        if (activeCount > 0) return;
+      window.hideSlowLoader = function(_force) {
+        activeCount = 0;
         if (showTimer) { clearTimeout(showTimer); showTimer = null; }
         if (barTimer) { clearInterval(barTimer); barTimer = null; }
-        const bar = document.getElementById("slowLoadBar");
         const ov = document.getElementById("slowLoadOverlay");
-        if (bar) bar.style.width = "100%";
-        setTimeout(() => {
-          if (ov && activeCount === 0) ov.style.display = "none";
-          if (bar && activeCount === 0) bar.style.width = "18%";
-        }, 120);
+        if (ov) ov.style.display = "none";
       };
 
       const inFlightKeys = new Set();
