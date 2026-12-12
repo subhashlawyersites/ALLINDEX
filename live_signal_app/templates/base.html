@@ -1028,18 +1028,27 @@
     async function reconnectFyers() {
       const btnMsg = document.getElementById("fyersMsg");
       if (btnMsg) btnMsg.textContent = "Checking Fyers connection...";
-      const res = await fetch("/api/fyers/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({})
-      });
-      const data = await res.json();
-      const badge = document.getElementById("fyersBadge");
-      if (badge) {
-        badge.textContent = data.ok ? "Fyers: CONNECTED" : "Fyers: OFFLINE/CSV";
-        badge.className = "badge " + (data.ok ? "good" : "warn");
+      try {
+        const res = await fetch("/api/fyers/connect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        const badge = document.getElementById("fyersBadge");
+        if (badge) {
+          badge.textContent = data.ok ? "Fyers: CONNECTED" : "Fyers: OFFLINE/CSV";
+          badge.className = "badge " + (data.ok ? "good" : "warn");
+        }
+        if (data.ok) {
+          if (btnMsg) btnMsg.textContent = data.message || "Fyers connected.";
+          return;
+        }
+        if (btnMsg) btnMsg.textContent = "Token expired or missing - redirecting to Fyers login...";
+        window.location.href = "/fyers/login";
+      } catch (_err) {
+        window.location.href = "/fyers/login";
       }
-      if (btnMsg) btnMsg.textContent = data.message || "";
     }
 
     async function pollCriticalEvents() {
