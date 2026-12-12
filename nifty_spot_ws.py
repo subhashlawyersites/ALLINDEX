@@ -17,10 +17,10 @@ for env_path in [Path("C:/AllIndicesBacktest/live_signal_app/.env"), Path("C:/Al
                 os.environ[k.strip()] = v.strip().strip('"').strip("'")
 
 import sys
-if "C:\AllIndicesBacktest" not in sys.path:
-    sys.path.insert(0, "C:\AllIndicesBacktest")
-if "C:\AllIndicesBacktest\live_signal_app" not in sys.path:
-    sys.path.insert(0, "C:\AllIndicesBacktest\live_signal_app")
+if r"C:\AllIndicesBacktest" not in sys.path:
+    sys.path.insert(0, r"C:\AllIndicesBacktest")
+if r"C:\AllIndicesBacktest\live_signal_app" not in sys.path:
+    sys.path.insert(0, r"C:\AllIndicesBacktest\live_signal_app")
 try:
     from live_signal_app.fyers_auth import load_access_token as _load_fyers_token
 except Exception:
