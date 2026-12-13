@@ -130,11 +130,24 @@ def push_once():
             if c_i < len(row)
         }
         ltp = _num(row[ltp_col] if ltp_col < len(row) else 0)
-        exch = _text(row[exch_col] if exch_col < len(row) else "")
-        meta_cat, meta_seg = ("INDEX", f"{exch}:{raw_sym}" if exch else raw_sym)
-        sym_key = raw_sym.replace(" ", "")
-        if raw_sym in SYMBOL_META:
-            sym_key, meta_cat, meta_seg = SYMBOL_META[raw_sym]
+        exch = _text(row[exch_col] if exch_col < len(row) else "").upper()
+        strike_val = _num(row_map.get("strikeprice") or row_map.get("strike"))
+        op_type = _text(row_map.get("optype") or row_map.get("option_type")).upper()
+        is_option_or_nfo = (exch == "NFO") or (strike_val > 0) or (op_type in ("CE", "PE"))
+
+        base_sym = raw_sym.replace(" ", "")
+        if base_sym in ("NIFTY", "NIFTY50") and is_option_or_nfo:
+            strike_part = str(int(strike_val)) if strike_val > 0 and strike_val.is_integer() else (str(strike_val) if strike_val > 0 else "")
+            opt_part = op_type if op_type in ("CE", "PE") else ""
+            suffix = "_".join(p for p in (strike_part, opt_part, f"R{r_offset}") if p)
+            sym_key = f"NIFTY_OPT_{suffix}"
+            meta_cat = "OPTION"
+            meta_seg = f"{exch or 'NFO'}:{base_sym} {strike_part} {opt_part}".strip()
+        else:
+            meta_cat, meta_seg = ("INDEX", f"{exch}:{base_sym}" if exch else base_sym)
+            sym_key = base_sym
+            if raw_sym in SYMBOL_META:
+                sym_key, meta_cat, meta_seg = SYMBOL_META[raw_sym]
 
         if ltp <= 0:
             continue

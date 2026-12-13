@@ -403,14 +403,50 @@
 
     const slotsState = loadSavedSlots();
     const liveSpots = {};
+    const dynamicScriptMap = new Map();
     window.__liveSpots = liveSpots;
+
+    function buildExcelOptionEntry(it, idx) {
+      const sym = String((it && (it.symbol || it.index_key || it.script || it.name)) || "").trim();
+      const cellRef = String((it && (it.cell_ref || it.row_ref || it.sheet_row)) || "").trim();
+      const seg = String((it && (it.segment || it.exchange)) || "").trim();
+      const strike = (it && (it.strike_price ?? it.strike ?? it.opt_strike ?? ""));
+      const optType = String((it && (it.option_type || it.opt_type || it.cp || "")) || "").trim().toUpperCase();
+      const ltp = Number(it && (it.ltp ?? it.price ?? it.spot ?? it.spot_price ?? it.last_price));
+      if (!Number.isFinite(ltp) || ltp <= 0) return null;
+
+      const optTag = [strike ? String(strike) : "", optType].filter(Boolean).join(" ");
+      const baseKey = [sym.toUpperCase(), optTag, cellRef.toUpperCase()].filter(Boolean).join("_") || `EXCEL_ROW_${idx + 1}`;
+      const value = `XL::${baseKey}::${idx}`;
+      const niceSym = sym || "EXCEL_SCRIPT";
+      const detailParts = [cellRef, optTag, seg].filter(Boolean);
+      const label = `${niceSym}${optTag ? " " + optTag : ""} (LTP ${ltp.toFixed(2)})${detailParts.length ? " - " + detailParts.join(" | ") : ""}`;
+      return { value, label, ltp, symUpper: sym.toUpperCase(), cellUpper: cellRef.toUpperCase() };
+    }
+
+    function getAllScriptOptions() {
+      const merged = SCRIPTS.slice();
+      const seen = new Set(merged.map(x => String(x.value)));
+      dynamicScriptMap.forEach((entry, val) => {
+        if (!seen.has(val)) {
+          seen.add(val);
+          merged.push({ value: val, label: entry.label });
+        }
+      });
+      return merged;
+    }
 
     function saveSlots() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(slotsState)); } catch (_) {}
     }
 
     function matchScriptSpot(scriptKey, spotsMap) {
-      const k = String(scriptKey || "").toUpperCase();
+      const rawKey = String(scriptKey || "");
+      if (dynamicScriptMap.has(rawKey)) {
+        const dynEntry = dynamicScriptMap.get(rawKey);
+        if (dynEntry && Number.isFinite(dynEntry.ltp) && dynEntry.ltp > 0) return dynEntry.ltp;
+      }
+      const k = rawKey.toUpperCase();
       if (Number.isFinite(spotsMap[k]) && spotsMap[k] > 0) return spotsMap[k];
 
       if (k === "CRUDEOIL_1" || k === "CRUDEOIL_2") {
@@ -488,7 +524,10 @@
       const card = document.createElement("section");
       card.className = "odo-card";
       card.id = `manualSlot_${slot.id}`;
-      const optionsHtml = SCRIPTS.map(s => `<option value="${s.value}" ${s.value === slot.script ? "selected" : ""}>${s.label}</option>`).join("");
+      const allOpts = getAllScriptOptions();
+      const hasCurrent = allOpts.some(s => s.value === slot.script);
+      const optionsHtml = allOpts.map(s => `<option value="${s.value}" ${s.value === slot.script ? "selected" : ""}>${s.label}</option>`).join("") +
+        (!hasCurrent && slot.script ? `<option value="${slot.script}" selected>${slot.script}</option>` : "");
       card.innerHTML = `
         <div class="card-top">
           <span class="slot-title">${slot.title}</span>
@@ -577,9 +616,29 @@
       });
     });
 
+    function syncScriptSelectOptions(card, slot) {
+      const sel = card ? card.querySelector("[data-in-script]") : null;
+      if (!sel) return;
+      const allOpts = getAllScriptOptions();
+      const hasCurrent = allOpts.some(s => s.value === slot.script);
+      const desiredHtml = allOpts.map(s => `<option value="${s.value}" ${s.value === slot.script ? "selected" : ""}>${s.label}</option>`).join("") +
+        (!hasCurrent && slot.script ? `<option value="${slot.script}" selected>${slot.script}</option>` : "");
+      if (sel.dataset.optsSig !== desiredHtml) {
+        const activeEl = document.activeElement;
+        const keepFocus = activeEl === sel;
+        sel.innerHTML = desiredHtml;
+        sel.dataset.optsSig = desiredHtml;
+        if (slot.script) sel.value = slot.script;
+        if (keepFocus) {
+          try { sel.focus({ preventScroll: true }); } catch (_) {}
+        }
+      }
+    }
+
     function renderSlot(slot) {
       const card = document.getElementById(`manualSlot_${slot.id}`);
       if (!card) return;
+      syncScriptSelectOptions(card, slot);
       const spot = matchScriptSpot(slot.script, liveSpots);
       const entry = parseFloat(slot.entry);
       const sl = parseFloat(slot.sl);
@@ -704,11 +763,18 @@
           const d = await r1.json();
           const items = Array.isArray(d && d.items) ? d.items : (d && d.items && typeof d.items === "object" ? Object.values(d.items) : []);
           let crudeIdx = 0;
-          items.forEach((it) => {
+          dynamicScriptMap.clear();
+          items.forEach((it, idx) => {
             const sym = String((it && (it.symbol || it.index_key || it.script || it.name || it.segment)) || "").trim().toUpperCase();
             const ltp = Number(it && (it.ltp ?? it.price ?? it.spot ?? it.spot_price ?? it.last_price));
+            const entry = buildExcelOptionEntry(it, idx);
+            if (entry) {
+              dynamicScriptMap.set(entry.value, entry);
+            }
             if (sym && Number.isFinite(ltp) && ltp > 0) {
-              liveSpots[sym] = ltp;
+              if (!Number.isFinite(liveSpots[sym])) {
+                liveSpots[sym] = ltp;
+              }
               if (sym.includes("CRUDE")) {
                 crudeIdx += 1;
                 liveSpots[`CRUDEOIL_${crudeIdx}`] = ltp;

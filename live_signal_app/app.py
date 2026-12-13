@@ -1426,9 +1426,23 @@ def api_excel_live_push():
                     "vwap": 0.0,
                     "cell_ref": "",
                 })
-                merged.update(row)
-                merged["symbol"] = sym
-                current[sym] = merged
+                incoming_cat = str(row.get("category") or "").strip().upper()
+                incoming_seg = str(row.get("segment") or "").strip().upper()
+                is_opt_row = (incoming_cat == "OPTION") or ("NFO:" in incoming_seg) or (" CE" in incoming_seg) or (" PE" in incoming_seg)
+                existing_ltp = float(current.get(sym, {}).get("ltp") or 0.0)
+                existing_cat = str(current.get(sym, {}).get("category") or "").strip().upper()
+                if sym == "NIFTY50" and is_opt_row and existing_cat == "INDEX" and existing_ltp > 1000:
+                    opt_strike = str(row.get("strikeprice") or row.get("strike") or "").strip()
+                    opt_cp = str(row.get("optype") or row.get("option_type") or "").strip().upper()
+                    opt_key = "_".join(p for p in ("NIFTY_OPT", opt_strike, opt_cp) if p) or "NIFTY_OPT"
+                    opt_merged = dict(row)
+                    opt_merged["symbol"] = opt_key
+                    opt_merged["category"] = "OPTION"
+                    current[opt_key] = opt_merged
+                else:
+                    merged.update(row)
+                    merged["symbol"] = sym
+                    current[sym] = merged
         ordered_syms = [x["symbol"] for x in EXCEL_LIVE_DEFAULT_ITEMS if x["symbol"] in current] + [
             k for k in current.keys() if k not in {x["symbol"] for x in EXCEL_LIVE_DEFAULT_ITEMS}
         ]

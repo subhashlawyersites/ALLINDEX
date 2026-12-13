@@ -31,3 +31,46 @@ Run these commands in PowerShell from `C:\AllIndicesBacktest`:
 - **Live Excel Feed (`EXCEL_FEED`):** Reads live Excel values pushed from `D:\Fyers one book.xlsm`.
 - **Fyers API (`FYERS_API`):** Pulls live data directly through the authenticated FYERS session.
 - **Local Cached (`LOCAL_CACHED`):** Uses cached/local 15m session data.
+
+Commands for Local Cache, Fyers API, and Excel Feed
+1. Start Flask App Only (for Local Cached or Fyers API without Excel Feeder)
+Run this in PowerShell from C:\AllIndicesBacktest:
+PowerShell
+
+Set-Location "C:\AllIndicesBacktest"
+.\run_app.ps1
+
+•	Open [http://127.0.0.1:5055](http://127.0.0.1:5055) and click Local Cached (uses cached/local 15m data without needing Excel or a live Fyers call) or Fyers API (uses Fyers with the 4.0s pacer/single-flight lock; ensure your FYERS app redirect URI matches FYERS_REDIRECT_URI in .env—[http://127.0.0.1:5055/fyers/callback](http://127.0.0.1:5055/fyers/callback) for local 5055 login).
+
+2. Run Everything Simultaneously Locally (Flask + Fyers API + Excel Feed)
+1.	Open D:\Fyers one book.xlsm in Excel first (and your FYERS terminal/feed feeding Excel).
+2.	Clear any old python.exe processes, then launch Flask on 5055 and excel_live_feeder.py together:
+PowerShell
+
+
+Set-Location "C:\AllIndicesBacktest"
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\run_app.ps1"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\.venv\Scripts\python.exe excel_live_feeder.py"
+
+
+3.	Open [http://127.0.0.1:5055](http://127.0.0.1:5055) in your browser:
+o	Both Fyers API and Excel Feed (plus Local Cached) stay active in the background on 127.0.0.1:5055.
+o	Click Excel Feed, Fyers API, or Local Cached on the dashboard anytime to switch views/sources without restarting Flask.
+
+
+3. Quick Restart Commands
+•	Restart Flask only (same terminal window): Press Ctrl+C in the Flask window, or run from C:\AllIndicesBacktest\live_signal_app:
+PowerShell
+
+Set-Location "C:\AllIndicesBacktest\live_signal_app"
+..\.venv\Scripts\python.exe app.py
+
+
+•	Verify live status on 5055:
+PowerShell
+
+Set-Location "C:\AllIndicesBacktest"
+.\.venv\Scripts\python.exe -c "import urllib.request, json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:5055/api/status', timeout=5).read().decode()); x=d['indices'][0]; print(x['index_key'], 'spot_price:', x['spot_price'], 'live_ltp:', x['live_ltp'], 'source:', x['data_source'])"
