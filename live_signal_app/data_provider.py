@@ -454,7 +454,7 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 live_quote = {}
                 if cached_quote is not None and (now_mono - cached_quote[0]) < eff_quote_ttl:
                     live_quote = dict(cached_quote[1])
-                elif session_open and is_nifty50 and _try_acquire_fyers_4s_slot(now_mono):
+                elif is_nifty50 and _try_acquire_fyers_4s_slot(now_mono):
                     try:
                         q_resp = fyers.quotes(data={"symbols": cfg["symbol"]})
                         if _is_rate_limited(q_resp):

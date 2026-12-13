@@ -236,9 +236,14 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
         df, src = fetch_latest_candles(key, allow_fyers=feed_on)
         st = evaluate_index_signal(df, key).to_dict()
         live_q = (df.attrs or {}).get("live_quote") if (feed_on and hasattr(df, "attrs")) else {}
-        live_ltp = live_q.get("ltp") if isinstance(live_q, dict) else None
+        raw_ltp = live_q.get("ltp") if isinstance(live_q, dict) else None
+        try:
+            parsed_ltp = float(raw_ltp) if raw_ltp is not None else None
+        except (TypeError, ValueError):
+            parsed_ltp = None
+        has_live_ltp = bool(feed_on and parsed_ltp is not None and parsed_ltp > 0.0)
         st["live_quote"] = live_q or {}
-        st["live_ltp"] = float(live_ltp) if live_ltp is not None else float(st.get("last_close") or 0.0)
+        st["live_ltp"] = parsed_ltp if has_live_ltp else float(st.get("last_close") or 0.0)
         st["data_source"] = src
         st["feed_enabled"] = feed_on
         st["feed_state_label"] = "FEED RECEIVING" if feed_on else "FEED BLOCKED TEMPORARILY"
@@ -246,7 +251,7 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
         last_row = df.iloc[-1] if not df.empty else {}
         spot_now = (
             st["live_ltp"]
-            if (feed_on and src in ("FYERS_LIVE_15M", "EXCEL_LIVE_15M") and live_ltp is not None)
+            if has_live_ltp
             else float(last_row.get("close", st["last_close"]))
         )
         st["spot_price"] = spot_now
