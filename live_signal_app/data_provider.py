@@ -402,6 +402,7 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 _SESSION_CANDLES[index_key] = df_csv.copy()
         return df_csv, "LOCAL_CSV_1Y"
 
+    fyers_live_quote: dict = {}
     df_xl = None
     xl_src = ""
     excel_quote: dict = {}
@@ -493,6 +494,8 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 elif cached_quote is not None:
                     live_quote = dict(cached_quote[1])
 
+                if live_quote:
+                    fyers_live_quote = dict(live_quote)
                 eff_hist_ttl = HISTORY_TTL_SEC if _is_equity_session_open(datetime.now(IST)) else max(HISTORY_TTL_SEC, 900.0)
                 if not force_refresh and cached_hist is not None and (now_mono - cached_hist[0]) < eff_hist_ttl:
                     df_out = _merge_live_quote_into_df(cached_hist[1], live_quote, now_ist)
@@ -591,12 +594,17 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
     with _CACHE_LOCK:
         sess_df = _SESSION_CANDLES.get(index_key)
     if sess_df is not None and not sess_df.empty:
-        return sess_df.copy(), "SESSION_CACHED_15M"
+        out_sess = sess_df.copy()
+        if fyers_live_quote:
+            out_sess.attrs["live_quote"] = dict(fyers_live_quote)
+        return out_sess, "SESSION_CACHED_15M"
 
     df_csv = _load_csv_fallback(index_key)
     with _CACHE_LOCK:
         if index_key not in _SESSION_CANDLES and df_csv is not None and not df_csv.empty:
             _SESSION_CANDLES[index_key] = df_csv.copy()
+    if fyers_live_quote and df_csv is not None:
+        df_csv.attrs["live_quote"] = dict(fyers_live_quote)
     return df_csv, "LOCAL_CSV_1Y"
 
 FEED_SOURCE_MODES = ("EXCEL_FEED", "FYERS_API", "LOCAL_CACHED")
