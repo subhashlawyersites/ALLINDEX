@@ -96,10 +96,6 @@ def _ensure_pg_table(conn) -> None:
     );
     alter table public.real_trade_daily_pnl add column if not exists dedup_key text null;
     alter table public.real_trade_daily_pnl add column if not exists updated_at text null;
-    """
-    with conn.cursor() as cur:
-        cur.execute(sql)
-    cur.execute("""
     create table if not exists public.real_trade_fund_flows (
       id bigint primary key,
       entry_date text not null,
@@ -108,8 +104,10 @@ def _ensure_pg_table(conn) -> None:
       mode text not null default '',
       notes text not null default '',
       updated_at text not null default ''
-    )
-    """)
+    );
+    """
+    with conn.cursor() as cur:
+        cur.execute(sql)
     conn.commit()
 
 
@@ -127,12 +125,13 @@ def _pg_fetch_rows() -> tuple[list[dict], str | None]:
                 from public.real_trade_daily_pnl
                 order by trade_date desc, id desc
             """)
-            cols = [d[0] for d in cur.description]
-            out = []
-            for idx, rec in enumerate(cur.fetchall() or []):
-                raw = dict(zip(cols, rec))
-                out.append(_normalize_row(raw, fallback_id=idx + 1))
-            return out, None
+            cols = [d[0] for d in (cur.description or [])]
+            fetched = cur.fetchall() or []
+        out = []
+        for idx, rec in enumerate(fetched):
+            raw = dict(zip(cols, rec))
+            out.append(_normalize_row(raw, fallback_id=idx + 1))
+        return out, None
     except Exception as exc:
         return [], str(exc)
     finally:
@@ -408,33 +407,22 @@ def _dedupe_rows(rows: list[dict]) -> tuple[list[dict], list[int]]:
 
 
 def list_trades(force_supabase: bool = True) -> list[dict]:
+    sb_rows, sb_err = _fetch_supabase_rows()
+    if not sb_err and sb_rows is not None:
+        deduped, _ = _dedupe_rows(sb_rows)
+        try:
+            store = _read_local_store()
+            store["trades"] = deduped
+            _write_local_store(store)
+        except Exception:
+            pass
+        return deduped
+
     store = _read_local_store()
     local_rows = [_normalize_row(r, fallback_id=i + 1) for i, r in enumerate(store["trades"])]
     deleted_set = {int(x) for x in store.get("deleted_ids") or [] if str(x).isdigit()}
-
-    merged_map: dict[str, dict] = {}
-    if force_supabase:
-        sb_rows, sb_err = _fetch_supabase_rows()
-        if not sb_err and sb_rows is not None:
-            for r in sb_rows:
-                rid = int(r.get("id") or 0)
-                if rid and rid in deleted_set:
-                    continue
-                fp = _trade_fingerprint(r)
-                merged_map[fp] = r
-
-    for r in local_rows:
-        rid = int(r.get("id") or 0)
-        if rid and rid in deleted_set:
-            continue
-        fp = _trade_fingerprint(r)
-        if fp not in merged_map:
-            merged_map[fp] = r
-
-    combined = list(merged_map.values()) if (force_supabase or not local_rows) else local_rows
-    deduped, _ = _dedupe_rows(combined)
-    store["trades"] = deduped
-    _write_local_store(store)
+    filtered = [r for r in local_rows if int(r.get("id") or 0) not in deleted_set]
+    deduped, _ = _dedupe_rows(filtered)
     return deduped
 
 
@@ -731,8 +719,9 @@ def _pg_fetch_fund_flows() -> tuple[list[dict], str | None]:
                 "select id, entry_date, flow_type, amount, mode, notes, updated_at "
                 "from public.real_trade_fund_flows order by entry_date desc, id desc"
             )
-            cols = [d[0] for d in cur.description]
-            rows = [_normalize_fund_flow(dict(zip(cols, r)), fallback_id=i + 1) for i, r in enumerate(cur.fetchall())]
+            cols = [d[0] for d in (cur.description or [])]
+            fetched = cur.fetchall() or []
+        rows = [_normalize_fund_flow(dict(zip(cols, r)), fallback_id=i + 1) for i, r in enumerate(fetched)]
         return rows, None
     except Exception as exc:
         try:
@@ -815,27 +804,21 @@ def _pg_delete_fund_flow(flow_id: int) -> tuple[bool, str | None]:
 
 
 def list_fund_flows(force_supabase: bool = True) -> list[dict]:
+    sb_flows, sb_err = _pg_fetch_fund_flows()
+    if not sb_err and sb_flows is not None:
+        out = sorted(sb_flows, key=lambda x: (x["entry_date"], x["id"]), reverse=True)
+        try:
+            store = _read_local_store()
+            store["fund_flows"] = out
+            _write_local_store(store)
+        except Exception:
+            pass
+        return out
+
     store = _read_local_store()
     raw_flows = store.get("fund_flows") if isinstance(store.get("fund_flows"), list) else []
     local_flows = [_normalize_fund_flow(r, fallback_id=i + 1) for i, r in enumerate(raw_flows)]
     deleted_ids = {int(x) for x in (store.get("deleted_fund_ids") or []) if str(x).isdigit()}
-
-    if force_supabase:
-        sb_flows, sb_err = _pg_fetch_fund_flows()
-        if not sb_err:
-            merged: dict[int, dict] = {}
-            for f in sb_flows:
-                if int(f["id"]) not in deleted_ids:
-                    merged[int(f["id"])] = f
-            for f in local_flows:
-                fid = int(f["id"])
-                if fid not in deleted_ids and fid not in merged:
-                    merged[fid] = f
-            out = sorted(merged.values(), key=lambda x: (x["entry_date"], x["id"]), reverse=True)
-            store["fund_flows"] = out
-            _write_local_store(store)
-            return out
-
     out = [f for f in local_flows if int(f["id"]) not in deleted_ids]
     out.sort(key=lambda x: (x["entry_date"], x["id"]), reverse=True)
     return out

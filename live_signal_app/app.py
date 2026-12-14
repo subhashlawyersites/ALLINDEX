@@ -1117,7 +1117,7 @@ def api_real_pnl_funds():
     )
     if request.method == "GET":
         flows = list_fund_flows(force_supabase=True)
-        rows = list_trades(force_supabase=False)
+        rows = list_trades(force_supabase=True)
         fs = build_fund_summary(flows)
         ps = build_pnl_summary(rows)
         ps["funds"] = fs
@@ -1140,8 +1140,8 @@ def api_real_pnl_funds():
         "notes": data.get("notes") or "",
     }
     res = add_or_update_fund_flow(entry, flow_id=fid)
-    flows = list_fund_flows(force_supabase=False)
-    rows = list_trades(force_supabase=False)
+    flows = list_fund_flows(force_supabase=True)
+    rows = list_trades(force_supabase=True)
     fs = build_fund_summary(flows)
     ps = build_pnl_summary(rows)
     ps["funds"] = fs
@@ -1167,8 +1167,8 @@ def api_real_pnl_funds_delete(flow_id: int):
         list_trades,
     )
     delete_fund_flow(flow_id)
-    flows = list_fund_flows(force_supabase=False)
-    rows = list_trades(force_supabase=False)
+    flows = list_fund_flows(force_supabase=True)
+    rows = list_trades(force_supabase=True)
     fs = build_fund_summary(flows)
     ps = build_pnl_summary(rows)
     ps["funds"] = fs
