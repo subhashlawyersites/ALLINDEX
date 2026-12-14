@@ -514,7 +514,13 @@
       const reasonEl = document.querySelector(`[data-reason="${idx.index_key}"]`);
       if (reasonEl && idx.status_reason) reasonEl.textContent = idx.status_reason;
 
-      const spotVal = (idx.spot_price != null) ? idx.spot_price : idx.last_close;
+      const _rawSpotVal = (idx.spot_price != null) ? Number(idx.spot_price) : Number(idx.last_close);
+      const _fallbackClose = Number(idx.last_close);
+      const _minSpotMap = { NIFTY50: 5000, BANKNIFTY: 10000, FINNIFTY: 5000, SENSEX: 15000 };
+      const _minSpot = _minSpotMap[String(idx.index_key || "").toUpperCase()] || 0;
+      const spotVal = (_minSpot > 0 && Number.isFinite(_rawSpotVal) && _rawSpotVal < _minSpot)
+        ? (Number.isFinite(_fallbackClose) && _fallbackClose >= _minSpot ? _fallbackClose : (window.__lastValidSpot || _rawSpotVal))
+        : (idx.spot_price != null ? idx.spot_price : idx.last_close);
       const pct = (typeof window.computeLiveProgressPct === "function")
         ? window.computeLiveProgressPct(idx, spotVal)
         : Number((idx.target_ladder && idx.target_ladder.progress_pct) || 0);

@@ -249,11 +249,18 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
         st["feed_state_label"] = "FEED RECEIVING" if feed_on else "FEED BLOCKED TEMPORARILY"
 
         last_row = df.iloc[-1] if not df.empty else {}
-        spot_now = (
+        raw_spot_cand = (
             st["live_ltp"]
             if has_live_ltp
             else float(last_row.get("close", st["last_close"]))
         )
+        _min_idx_spot = {"NIFTY50": 5000.0, "BANKNIFTY": 10000.0, "FINNIFTY": 5000.0, "SENSEX": 15000.0}.get(str(key).upper(), 0.0)
+        _prev_spot = float(st.get("spot_price") or st.get("last_close") or 0.0)
+        if _min_idx_spot > 0 and (raw_spot_cand is None or float(raw_spot_cand) < _min_idx_spot):
+            spot_now = _prev_spot if _prev_spot >= _min_idx_spot else float(st.get("last_close") or raw_spot_cand or 0.0)
+            st["live_ltp"] = spot_now
+        else:
+            spot_now = float(raw_spot_cand)
         st["spot_price"] = spot_now
         price_snaps[key] = {
             "high": max(float(last_row.get("high", spot_now)), spot_now),
