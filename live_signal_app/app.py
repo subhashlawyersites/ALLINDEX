@@ -320,6 +320,31 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
         if hasattr(df, "empty") and not df.empty:
             intraday_candles[key] = df
         sources[key] = src
+        if str(key).upper() == "NIFTY50":
+            _sp_now = float(st.get("spot_price") or 0.0)
+            if _sp_now < 5000.0:
+                _cands = []
+                if not df.empty and "close" in df.columns:
+                    for _v in reversed(df["close"].tolist()):
+                        try:
+                            _fv = float(_v)
+                            if _fv >= 5000.0:
+                                _cands.append(_fv)
+                                break
+                        except (TypeError, ValueError):
+                            pass
+                for _k in ("last_close", "prev_close", "entry_price"):
+                    try:
+                        _fv = float(st.get(_k) or 0.0)
+                        if _fv >= 5000.0:
+                            _cands.append(_fv)
+                    except (TypeError, ValueError):
+                        pass
+                if _cands:
+                    _fixed_sp = _cands[0]
+                    st["spot_price"] = _fixed_sp
+                    st["live_ltp"] = _fixed_sp
+                    price_snaps[key]["close"] = _fixed_sp
         states.append(st)
 
     evaluate_monitored_trades_against_market(price_snaps, intraday_candles=intraday_candles)
@@ -779,7 +804,15 @@ def _read_excel_ltp_map():
                 val = float(raw_ltp)
             except Exception:
                 val = None
+            _min_spot_floor = {
+                "NIFTY50": 5000.0,
+                "BANKNIFTY": 10000.0,
+                "FINNIFTY": 5000.0,
+                "SENSEX": 15000.0,
+            }.get(key, 0.0)
             if key and val is not None and val > 0:
+                if _min_spot_floor > 0 and val < _min_spot_floor:
+                    continue
                 out[key] = val
     except Exception as exc:
         print("[EXCEL_HOOK_ERR read]:", exc, flush=True)
@@ -817,7 +850,13 @@ def _inject_excel_into_obj(obj, ltp_map, current_sym=""):
             or current_sym
         )
         px = ltp_map.get(sym_here) if sym_here else None
-        if px is not None:
+        _min_inj_floor = {
+            "NIFTY50": 5000.0,
+            "BANKNIFTY": 10000.0,
+            "FINNIFTY": 5000.0,
+            "SENSEX": 15000.0,
+        }.get(sym_here, 0.0)
+        if px is not None and (_min_inj_floor <= 0 or float(px) >= _min_inj_floor):
             _now_xl = datetime.now(IST)
             _mins_now = _now_xl.hour * 60 + _now_xl.minute
             _last_closed_m = max(9 * 60 + 15, ((_mins_now - 15) // 15) * 15)
