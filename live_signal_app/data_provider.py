@@ -421,6 +421,8 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
         allow_fyers = True
 
     is_nifty50 = str(index_key or '').strip().upper() == 'NIFTY50'
+    if allow_fyers and is_fyers_api_cut():
+        allow_fyers = False
     if allow_fyers and is_nifty50 and client_id and access_token:
         now_mono = time.monotonic()
         with _CACHE_LOCK:
@@ -440,8 +442,6 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 from fyers_apiv3 import fyersModel
 
                 auth_token = access_token.split(":", 1)[-1].strip()
-                if is_fyers_api_cut():
-                    allow_fyers = False
                 fyers = fyersModel.FyersModel(
                     client_id=client_id,
                     is_async=False,
