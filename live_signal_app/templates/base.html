@@ -649,6 +649,15 @@
       box-shadow: 0 0 8px #ffffff, 0 0 12px rgba(226, 232, 240, 0.8);
     }
   </style>
+<style id="chartsBlinkStyle">
+@keyframes chartsPulseBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.charts-blink-btn {
+  animation: chartsPulseBlink 1.1s infinite;
+}
+</style>
 </head>
 <body>
   
@@ -795,9 +804,10 @@
         <span>{{ now_str }}</span>
         <button class="btn" type="button" id="manualRefreshBtn" onclick="window.triggerLivePoll && window.triggerLivePoll()">Refresh Now</button>
         <span class="badge good" id="liveStreamBadge">STREAM: LIVE</span>
+        <a class="live-meter-btn charts-blink-btn" id="openChartsBtn" href="/odometer-charts" style="text-decoration:none;">Charts</a>
         <a class="live-meter-btn" id="openOdometerBtn" href="/odometer"><span class="live-meter-dot" aria-hidden="true"></span>Odometer</a>
-<a class="live-meter-btn" id="openManualOdometerBtn" href="/manual-odometer"><span class="live-meter-dot" aria-hidden="true"></span>Manual Odometer</a>
-<a class="live-meter-btn" id="openRealPnlBtn" href="/real-pnl"><span class="live-meter-dot" aria-hidden="true"></span>Real P&amp;L</a>
+        <a class="live-meter-btn" id="openManualOdometerBtn" href="/manual-odometer"><span class="live-meter-dot" aria-hidden="true"></span>Manual Odometer</a>
+        <a class="live-meter-btn" id="openRealPnlBtn" href="/real-pnl"><span class="live-meter-dot" aria-hidden="true"></span>Real P&amp;L</a>
         <button class="btn" type="button" onclick="toggleTheme()">Theme</button>
       </div>
     </div>

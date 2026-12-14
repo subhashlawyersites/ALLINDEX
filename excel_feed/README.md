@@ -74,3 +74,25 @@ PowerShell
 
 Set-Location "C:\AllIndicesBacktest"
 .\.venv\Scripts\python.exe -c "import urllib.request, json; d=json.loads(urllib.request.urlopen('http://127.0.0.1:5055/api/status', timeout=5).read().decode()); x=d['indices'][0]; print(x['index_key'], 'spot_price:', x['spot_price'], 'live_ltp:', x['live_ltp'], 'source:', x['data_source'])"
+
+Set-Location "C:\AllIndicesBacktest"
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\run_app.ps1"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd C:\AllIndicesBacktest; .\.venv\Scripts\python.exe excel_live_feeder.py"
+
+
+Fast Restart 
+
+$repo = "C:\AllIndicesBacktest"
+Set-Location $repo
+
+Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -like "*$repo*" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+Start-Sleep -Milliseconds 600
+
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo'; .\run_app.ps1"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$repo'; .\.venv\Scripts\python.exe excel_live_feeder.py"

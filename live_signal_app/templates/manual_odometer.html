@@ -362,6 +362,7 @@
       <a class="btn" href="/odometer" style="text-decoration:none;">Auto Odometer</a>
       <a class="btn" href="/nifty50" style="text-decoration:none;">NIFTY 50</a>
       <a class="btn" href="/" style="text-decoration:none;">Dashboard</a>
+      <a class="btn" href="/odometer-charts" style="text-decoration:none;">Charts</a>
     </div>
   </div>
 
@@ -684,8 +685,10 @@
         card.querySelector("[data-bar-sl]").style.width = "0%";
         card.querySelector("[data-bar-tgt-txt]").textContent = "0.0%";
         card.querySelector("[data-bar-sl-txt]").textContent = "0.0%";
-        if (tgtNeedle) tgtNeedle.style.transform = "rotate(-90deg)";
-        if (slNeedle) slNeedle.style.transform = "rotate(-90deg)";
+        card.dataset.tgtDeg = "-90.0";
+        card.dataset.slDeg = "-90.0";
+        if (tgtNeedle) { tgtNeedle.style.transition = "none"; tgtNeedle.style.transform = "rotate(-90deg)"; }
+        if (slNeedle) { slNeedle.style.transition = "none"; slNeedle.style.transform = "rotate(-90deg)"; }
         badge.textContent = hasSpot ? `${slot.script} SPOT LIVE` : "WAITING INPUT";
         meta.textContent = `${slot.script} | Spot ${hasSpot ? spot.toFixed(2) : "-"} | Fill Entry, SL & Target`;
         return;
@@ -710,7 +713,9 @@
       const tAngle = Math.max(-90, Math.min(125, -90 + (rawT / 100) * 180));
       const sAngle = Math.max(-90, Math.min(125, -90 + (rawS / 100) * 180));
 
-      if (tgtNeedle) tgtNeedle.style.transform = `rotate(${tAngle.toFixed(1)}deg)`;
+      card.dataset.tgtDeg = tAngle.toFixed(1);
+      card.dataset.slDeg = sAngle.toFixed(1);
+      if (tgtNeedle) { tgtNeedle.style.transition = "none"; tgtNeedle.style.transform = `rotate(${tAngle.toFixed(1)}deg)`; }
       card.querySelectorAll(".dial-seg").forEach((seg) => {
         const segPct = Number(seg.dataset.segPct || 0);
         const diff = segPct - rawT;
@@ -721,7 +726,7 @@
           seg.classList.add("is-approaching");
         }
       });
-      if (slNeedle) slNeedle.style.transform = `rotate(${sAngle.toFixed(1)}deg)`;
+      if (slNeedle) { slNeedle.style.transition = "none"; slNeedle.style.transform = `rotate(${sAngle.toFixed(1)}deg)`; }
 
       card.querySelector("[data-tgt-pct]").textContent = `${rawT.toFixed(1)}%`;
       card.querySelector("[data-sl-pct]").textContent = `${rawS.toFixed(1)}%`;
@@ -746,6 +751,44 @@
     }
 
     let isPolling = false;
+    (function startManualOdometerNeedleLoop() {
+      if (window.__manualOdoNeedleLoop) return;
+      window.__manualOdoNeedleLoop = true;
+      const t0 = performance.now();
+
+      function frame(now) {
+        if (!document.hidden) {
+          const ms = now - t0;
+          const vibT = Math.sin(ms * 0.09) * 6.5 + Math.sin(ms * 0.2) * 2.5;
+          const vibS = Math.cos(ms * 0.1) * 5.5 + Math.cos(ms * 0.22) * 2.0;
+
+          document.querySelectorAll(".gauge-card").forEach((card) => {
+            const rawT = parseFloat(card.dataset.tgtDeg);
+            const rawS = parseFloat(card.dataset.slDeg);
+            const baseT = Number.isFinite(rawT) ? rawT : -90;
+            const baseS = Number.isFinite(rawS) ? rawS : -90;
+
+            const nextT = Math.max(-95, Math.min(130, baseT + vibT));
+            const nextS = Math.max(-95, Math.min(130, baseS + vibS));
+
+            const tn = card.querySelector("[data-tgt-needle]");
+            const sn = card.querySelector("[data-sl-needle]");
+            if (tn) {
+              tn.style.transition = "none";
+              tn.style.transform = `rotate(${nextT.toFixed(2)}deg)`;
+            }
+            if (sn) {
+              sn.style.transition = "none";
+              sn.style.transform = `rotate(${nextS.toFixed(2)}deg)`;
+            }
+          });
+        }
+        requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+
     async function pollLiveSpots() {
       if (document.hidden || isPolling) return;
       isPolling = true;
@@ -808,7 +851,9 @@
         pill.className = "feed-pill";
       }
 
-      slotsState.forEach(renderSlot);
+
+
+    slotsState.forEach(renderSlot);
       isPolling = false;
     }
 

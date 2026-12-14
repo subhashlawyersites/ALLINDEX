@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Odometer Live OHLC Charts</title>
+  <style>
+    :root {
+      --bg: #070c16;
+      --panel: #0f172a;
+      --panel-2: #111c33;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.22);
+    }
+    body.light-mode {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: rgba(15, 23, 42, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .nav-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 14px;
+    }
+    .chart-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .chart-card.is-popup {
+      position: fixed;
+      top: 68px;
+      left: 24px;
+      width: min(760px, calc(100vw - 48px));
+      z-index: 9999;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .chart-card.is-enlarged canvas {
+      height: 360px;
+    }
+    .chart-card.is-popup canvas {
+      height: 380px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      cursor: grab;
+      user-select: none;
+    }
+    .card-head:active { cursor: grabbing; }
+    .card-title { font-size: 13px; font-weight: 700; }
+    .card-sub { font-size: 11px; color: var(--muted); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      font-size: 11px;
+      border-bottom: 1px solid var(--border);
+    }
+    .controls select,
+    .controls button {
+      padding: 3px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .controls input[type="color"] {
+      width: 22px;
+      height: 20px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 230px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>Odometer Live OHLC Charts (Hollow Candles · SMA 2 &amp; SMA 10)</h1>
+      <div class="card-sub" id="feedMeta">Polling live script prices...</div>
+    </div>
+    <div class="nav-group">
+      <button type="button" class="btn" id="globalThemeBtn">Toggle Page Dark/Light</button>
+      <a class="btn" href="/manual-odometer">Back to Manual Odometer</a>
+      <a class="btn" href="/">Dashboard</a>
+    </div>
+  </div>
+
+  <div class="grid" id="chartsGrid"></div>
+
+  <script>
+    (function () {
+      const TF_MS = {
+        "1s": 1000,
+        "5s": 5000,
+        "15s": 15000,
+        "1m": 60000,
+        "5m": 300000,
+        "15m": 900000,
+        "1h": 3600000,
+        "1D": 86400000
+      };
+      const tickStore = Object.create(null);
+      const scriptOptions = [];
+      const optionByValue = new Map();
+
+      function readSavedSlots() {
+        for (const k of ["manual_odometer_slots_v1", "manualOdometerSlots", "odometer_slots"]) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) return parsed;
+          } catch (_) {}
+        }
+        return [
+          { id: 1, script: "NIFTY50" },
+          { id: 2, script: "BANKNIFTY" },
+          { id: 3, script: "FINNIFTY" }
+        ];
+      }
+
+      function recordTick(key, price, ts) {
+        if (!key || !Number.isFinite(price) || price <= 0) return;
+        const norm = String(key).toUpperCase();
+        if (!tickStore[norm]) tickStore[norm] = [];
+        const arr = tickStore[norm];
+        arr.push({ t: ts || Date.now(), p: price });
+        if (arr.length > 600) arr.splice(0, arr.length - 600);
+      }
+
+      function buildCandles(ticks, tf) {
+        if (!ticks || !ticks.length) return [];
+        const ms = TF_MS[tf] || 60000;
+        const bars = [];
+        for (let i = 0; i < ticks.length; i++) {
+          const tk = ticks[i];
+          const bStart = Math.floor(tk.t / ms) * ms;
+          let last = bars[bars.length - 1];
+          if (!last || last.t !== bStart) {
+            last = { t: bStart, o: tk.p, h: tk.p, l: tk.p, c: tk.p };
+            bars.push(last);
+            if (bars.length > 85) bars.shift();
+          } else {
+            if (tk.p > last.h) last.h = tk.p;
+            if (tk.p < last.l) last.l = tk.p;
+            last.c = tk.p;
+          }
+        }
+        return bars;
+      }
+
+      function calcSma(candles, period) {
+        const res = new Array(candles.length).fill(null);
+        let sum = 0;
+        for (let i = 0; i < candles.length; i++) {
+          sum += candles[i].c;
+          if (i >= period) sum -= candles[i - period].c;
+          if (i >= period - 1) res[i] = sum / period;
+        }
+        return res;
+      }
+
+      function resolvePrice(valKey, ts) {
+        const raw = String(valKey || "");
+        const opt = optionByValue.get(raw);
+        if (opt && Number.isFinite(opt.ltp) && opt.ltp > 0) {
+          recordTick(raw, opt.ltp, ts);
+          return opt.ltp;
+        }
+        const u = raw.toUpperCase();
+        const arr = tickStore[u];
+        if (arr && arr.length) return arr[arr.length - 1].p;
+        return null;
+      }
+
+      const slots = readSavedSlots();
+      const grid = document.getElementById("chartsGrid");
+      const drawers = [];
+
+      const globalThemeBtn = document.getElementById("globalThemeBtn");
+      globalThemeBtn.addEventListener("click", () => {
+        document.body.classList.toggle("light-mode");
+        drawers.forEach(fn => fn());
+      });
+
+      slots.forEach((sl, idx) => {
+        const slotId = sl.id || (idx + 1);
+        const card = document.createElement("div");
+        card.className = "chart-card";
+        card.innerHTML = `
+          <div class="card-head" data-drag title="Drag to move when popped out">
+            <div>
+              <div class="card-title">Odometer ${slotId} Chart</div>
+              <div class="card-sub" data-status>Waiting for ticks...</div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button type="button" data-enlarge>Enlarge</button>
+              <button type="button" data-popup>Popup</button>
+              <button type="button" data-dock style="display:none;">Dock</button>
+            </div>
+          </div>
+          <div class="controls">
+            <label>Script <select data-script></select></label>
+            <label>TF <select data-tf>
+              <option value="1s" selected>1s</option>
+              <option value="5s">5s</option>
+              <option value="15s">15s</option>
+              <option value="1m">1m</option>
+              <option value="5m">5m</option>
+              <option value="15m">15m</option>
+              <option value="1h">1h</option>
+              <option value="1D">1D</option>
+            </select></label>
+            <label title="Bullish border & candle">Bull <input type="color" value="#16a34a" data-bull /></label>
+            <label title="Bearish border & candle">Bear <input type="color" value="#ff9933" data-bear /></label>
+            <label title="SMA 2 (Green)">SMA2 <input type="color" value="#22c55e" data-sma2 /></label>
+            <label title="SMA 10 (Red)">SMA10 <input type="color" value="#ef4444" data-sma10 /></label>
+          </div>
+          <canvas></canvas>
+        `;
+        grid.appendChild(card);
+
+        const selScript = card.querySelector("[data-script]");
+        const selTf = card.querySelector("[data-tf]");
+        const inpBull = card.querySelector("[data-bull]");
+        const inpBear = card.querySelector("[data-bear]");
+        const inpSma2 = card.querySelector("[data-sma2]");
+        const inpSma10 = card.querySelector("[data-sma10]");
+        const btnEnlarge = card.querySelector("[data-enlarge]");
+        const btnPopup = card.querySelector("[data-popup]");
+        const btnDock = card.querySelector("[data-dock]");
+        const dragHead = card.querySelector("[data-drag]");
+        const statusEl = card.querySelector("[data-status]");
+        const canvas = card.querySelector("canvas");
+
+        let selectedVal = sl.script || "NIFTY50";
+        function refreshSelect() {
+          const cur = selScript.value || selectedVal;
+          const opts = [{ value: selectedVal, label: selectedVal }];
+          const seen = new Set([selectedVal]);
+          scriptOptions.forEach(o => {
+            if (!seen.has(o.value)) {
+              seen.add(o.value);
+              opts.push(o);
+            }
+          });
+          selScript.innerHTML = opts.map(o => `<option value="${o.value}">${o.label}</option>`).join("");
+          selScript.value = opts.some(o => o.value === cur) ? cur : selectedVal;
+        }
+
+        selScript.addEventListener("change", () => {
+          selectedVal = selScript.value;
+          draw();
+        });
+        [selTf, inpBull, inpBear, inpSma2, inpSma10].forEach(el => {
+          el.addEventListener("input", () => draw());
+          el.addEventListener("change", () => draw());
+        });
+
+        btnEnlarge.addEventListener("click", () => {
+          card.classList.toggle("is-enlarged");
+          draw();
+        });
+        btnPopup.addEventListener("click", () => {
+          card.classList.add("is-popup");
+          btnDock.style.display = "";
+          draw();
+        });
+        btnDock.addEventListener("click", () => {
+          card.classList.remove("is-popup");
+          card.style.left = "";
+          card.style.top = "";
+          btnDock.style.display = "none";
+          draw();
+        });
+
+        let dragOffset = null;
+        dragHead.addEventListener("mousedown", (e) => {
+          if (!card.classList.contains("is-popup") || e.target.tagName === "BUTTON") return;
+          const r = card.getBoundingClientRect();
+          dragOffset = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (!dragOffset) return;
+          card.style.left = `${Math.max(8, e.clientX - dragOffset.dx)}px`;
+          card.style.top = `${Math.max(8, e.clientY - dragOffset.dy)}px`;
+        });
+        window.addEventListener("mouseup", () => { dragOffset = null; });
+
+        function draw() {
+          refreshSelect();
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = canvas.clientWidth || 360;
+          const h = canvas.clientHeight || 230;
+          if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+          }
+          const ctx = canvas.getContext("2d");
+          ctx.save();
+          ctx.scale(dpr, dpr);
+          ctx.clearRect(0, 0, w, h);
+
+          const isLight = document.body.classList.contains("light-mode");
+          const tf = selTf.value || "1s";
+          const bullCol = inpBull.value || "#16a34a";
+          const bearCol = inpBear.value || "#ff9933";
+          const sma2Col = inpSma2.value || "#22c55e";
+          const sma10Col = inpSma10.value || "#ef4444";
+
+          const activeKey = selScript.value || selectedVal;
+          const px = resolvePrice(activeKey, Date.now());
+          const normTicks = tickStore[String(activeKey).toUpperCase()] || [];
+          const candles = buildCandles(normTicks, tf);
+
+          statusEl.textContent = `${activeKey} · ${tf} · ${px != null ? "LTP " + px.toFixed(2) : "Waiting"}`;
+
+          if (!candles.length) {
+            ctx.fillStyle = isLight ? "#475569" : "#94a3b8";
+            ctx.font = "12px sans-serif";
+            ctx.fillText(`Waiting for ${activeKey} ticks...`, 14, Math.round(h / 2));
+            ctx.restore();
+            return;
+          }
+
+          let lo = Infinity, hi = -Infinity;
+          for (const c of candles) {
+            if (c.l < lo) lo = c.l;
+            if (c.h > hi) hi = c.h;
+          }
+          const pad = Math.max(0.05, (hi - lo) * 0.08);
+          lo -= pad;
+          hi += pad;
+          const span = Math.max(0.01, hi - lo);
+
+          const padL = 8, padR = 62, padT = 12, padB = 16;
+          const plotW = Math.max(50, w - padL - padR);
+          const plotH = Math.max(40, h - padT - padB);
+          const yFor = v => padT + ((hi - v) / span) * plotH;
+          const step = plotW / Math.max(1, candles.length);
+          const bw = Math.max(4, Math.min(16, step * 0.62));
+
+          candles.forEach((c, i) => {
+            const cx = padL + (i + 0.5) * step;
+            const bull = c.c >= c.o;
+            const col = bull ? bullCol : bearCol;
+
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(cx, yFor(c.h));
+            ctx.lineTo(cx, yFor(c.l));
+            ctx.stroke();
+
+            const yTop = yFor(Math.max(c.o, c.c));
+            const yBot = yFor(Math.min(c.o, c.c));
+            const bh = Math.max(2, yBot - yTop);
+            const x0 = cx - bw / 2;
+
+            const grad = ctx.createLinearGradient(0, yTop, 0, yBot + bh);
+            grad.addColorStop(0, bull ? "rgba(22, 163, 74, 0.25)" : "rgba(255, 153, 51, 0.25)");
+            grad.addColorStop(1, bull ? "rgba(22, 163, 74, 0.04)" : "rgba(255, 153, 51, 0.04)");
+            ctx.fillStyle = grad;
+            ctx.fillRect(x0, yTop, bw, bh);
+
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x0, yTop, bw, bh);
+          });
+
+          function plotLine(arr, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            let started = false;
+            arr.forEach((v, i) => {
+              if (v == null || !Number.isFinite(v)) return;
+              const x = padL + (i + 0.5) * step;
+              const y = yFor(v);
+              if (!started) { ctx.moveTo(x, y); started = true; }
+              else ctx.lineTo(x, y);
+            });
+            if (started) ctx.stroke();
+          }
+
+          plotLine(calcSma(candles, 2), sma2Col);
+          plotLine(calcSma(candles, 10), sma10Col);
+
+          ctx.fillStyle = isLight ? "#334155" : "#cbd5e1";
+          ctx.font = "10px monospace";
+          ctx.fillText(hi.toFixed(1), w - padR + 5, padT + 9);
+          ctx.fillText(((hi + lo) / 2).toFixed(1), w - padR + 5, padT + plotH / 2 + 3);
+          ctx.fillText(lo.toFixed(1), w - padR + 5, padT + plotH);
+
+          ctx.restore();
+        }
+
+        drawers.push(draw);
+        draw();
+      });
+
+      let busy = false;
+      async function poll() {
+        if (document.hidden || busy) return;
+        busy = true;
+        const now = Date.now();
+        try {
+          const [r1, r2] = await Promise.all([
+            fetch(`/api/excel-live/state?_ts=${now}`, { cache: "no-store" }).catch(() => null),
+            fetch(`/api/status?_ts=${now}`, { cache: "no-store" }).catch(() => null)
+          ]);
+          scriptOptions.length = 0;
+          optionByValue.clear();
+
+          if (r1 && r1.ok) {
+            const d1 = await r1.json();
+            const items = Array.isArray(d1 && d1.items) ? d1.items : [];
+            items.forEach((it, idx) => {
+              const sym = String((it && (it.symbol || it.index_key || it.script || it.name)) || "").trim();
+              const cell = String((it && (it.cell_ref || it.row_ref || it.sheet_row)) || "").trim();
+              const ltp = Number(it && (it.ltp ?? it.price ?? it.spot ?? it.spot_price ?? it.last_price));
+              if (sym && Number.isFinite(ltp) && ltp > 0) {
+                const valKey = `XL::${sym.toUpperCase()}_${cell.toUpperCase()}::${idx}`;
+                const lbl = `${sym} (LTP ${ltp.toFixed(2)})${cell ? " - " + cell : ""}`;
+                optionByValue.set(valKey, { value: valKey, label: lbl, ltp });
+                scriptOptions.push({ value: valKey, label: lbl });
+                recordTick(valKey, ltp, now);
+                if (!((sym.toUpperCase() === "NIFTY" || sym.toUpperCase() === "NIFTY50") && ltp < 5000)) {
+                  recordTick(sym, ltp, now);
+                }
+              }
+            });
+          }
+
+          if (r2 && r2.ok) {
+            const d2 = await r2.json();
+            const rows = Array.isArray(d2 && d2.indices) ? d2.indices : [];
+            rows.forEach(r => {
+              const k = String((r && (r.index_key || r.symbol)) || "").trim().toUpperCase();
+              const sp = Number(r && (r.spot_price ?? r.live_ltp ?? r.last_close));
+              if (k && Number.isFinite(sp) && sp > 0) {
+                if (k !== "NIFTY50" || sp >= 5000) recordTick(k, sp, now);
+              }
+            });
+          }
+
+          document.getElementById("feedMeta").textContent = `Live feed active · ${new Date(now).toLocaleTimeString()}`;
+          drawers.forEach(fn => fn());
+        } finally {
+          busy = false;
+        }
+      }
+
+      poll();
+      setInterval(poll, 500);
+    })();
+  </script>
+</body>
+</html>

@@ -490,6 +490,10 @@ def auth_page():
 def manual_odometer_page():
     return render_template("manual_odometer.html")
 
+@app.route("/odometer-charts")
+def odometer_charts_page():
+    return render_template("odometer_charts.html")
+
 @app.route("/<index_slug>")
 def single_index_page(index_slug: str):
     key = index_slug.upper()

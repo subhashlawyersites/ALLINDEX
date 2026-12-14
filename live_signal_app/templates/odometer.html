@@ -1235,6 +1235,25 @@
         const row = list.find(i => String(i.index_key || "").toUpperCase() === String(idxKey || "").toUpperCase());
         if (!row) return;
         const sig = buildCardSignal(row, idxKey);
+        
+        const candidateSpots = [
+          row.live_ltp,
+          row.spot,
+          row.spot_price,
+          row.ltp,
+          row.last_price,
+          data.spot,
+          data.spot_price,
+          data.live_ltp,
+        ].map(Number).filter((v) => Number.isFinite(v) && v > 0);
+        if (candidateSpots.length && Number.isFinite(sig.spot)) {
+          const freshSpot = candidateSpots[0];
+          if (Math.abs(freshSpot - sig.spot) > 1e-6) {
+            sig = buildCardSignal({ ...row, spot: freshSpot, spot_price: freshSpot, live_ltp: freshSpot }, idxKey) || sig;
+            lastRenderKey = "";
+          }
+        }
+
         if (sig) {
           latestCardState = sig;
           renderAll(sig);
