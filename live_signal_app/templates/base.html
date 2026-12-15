@@ -1511,7 +1511,7 @@
     return n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  function _applyNiftySpot(val) {
+  function _applyNiftySpot(val, srcLabel) {
     const num = Number(val);
     if (!Number.isFinite(num) || num <= 0) return;
     const formatted = _fmtSpot(val) || String(num);
@@ -1537,7 +1537,8 @@
     const dateStr = now.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
     const wkStr = now.toLocaleDateString("en-US", { timeZone: "Asia/Kolkata", weekday: "long" });
     const hmStr = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false });
-    const metaText = `Session ${dateStr} (${wkStr}) | Bar ${hmStr} IST | Source: EXCEL_LIVE_15M`;
+    const effSrc = srcLabel || "FYERS_LIVE_15M";
+    const metaText = `Session ${dateStr} (${wkStr}) | Bar ${hmStr} IST | Source: ${effSrc}`;
     ["indexSessionMetaLine", "homeMeta_NIFTY50"].forEach((id) => {
       const mEl = document.getElementById(id);
       if (mEl && mEl.textContent !== metaText) mEl.textContent = metaText;
@@ -1559,8 +1560,8 @@
           return sym === "NIFTY50" || sym === "NIFTY 50" || seg.includes("NIFTY50-INDEX");
         });
         if (hit && hit.ltp !== undefined && hit.ltp !== null && Number(hit.ltp) > 5000) {
-          _applyNiftySpot(hit.ltp);
-          if (typeof window.__updateIndexSessionMeta === "function") { window.__updateIndexSessionMeta({ source: hit.source || "EXCEL_LIVE_15M" }); }
+          _applyNiftySpot(hit.ltp, hit.source || "FYERS_LIVE_15M");
+          if (typeof window.__updateIndexSessionMeta === "function") { window.__updateIndexSessionMeta({ source: hit.source || "FYERS_LIVE_15M" }); }
           return;
         }
       }
@@ -1582,7 +1583,7 @@
   if (!window.__nifty50FastSpotStarted) {
     window.__nifty50FastSpotStarted = true;
     _pollNifty50SpotFast();
-    setInterval(_pollNifty50SpotFast, 250);
+    setInterval(_pollNifty50SpotFast, 2000);
   }
 
 </script>
