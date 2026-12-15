@@ -545,7 +545,11 @@
     }
     const spotSmaEl = document.querySelector(`[data-spot-sma="${idx.index_key}"]`);
       if (spotSmaEl) {
-        spotSmaEl.textContent = `${spotVal} / ${idx.sma2} / ${idx.sma10}`;
+        const _curSpot = (idx.spot_price != null && Number.isFinite(Number(idx.spot_price)) && Number(idx.spot_price) > 0)
+          ? Number(idx.spot_price)
+          : Number(spotVal);
+        const _dispSpot = Number.isFinite(_curSpot) ? _curSpot.toFixed(2) : String(spotVal);
+        spotSmaEl.textContent = `${_dispSpot} / ${idx.sma2} / ${idx.sma10}`;
       }
       const atmEl = document.querySelector(`[data-atm="${idx.index_key}"]`);
       if (atmEl && idx.strike_ladder) {
