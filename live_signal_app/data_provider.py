@@ -366,15 +366,14 @@ _FYERS_IN_FLIGHT = False
 _FYERS_MIN_INTERVAL_SEC = 4.0
 
 def _try_acquire_fyers_4s_slot(now_mono: float) -> bool:
-    global _FYERS_LAST_REQ_MONO, _FYERS_IN_FLIGHT
-    with _FYERS_PACER_LOCK:
-        if _FYERS_IN_FLIGHT:
-            return False
-        if (now_mono - _FYERS_LAST_REQ_MONO) < _FYERS_MIN_INTERVAL_SEC:
-            return False
-        _FYERS_IN_FLIGHT = True
-        _FYERS_LAST_REQ_MONO = now_mono
-        return True
+    global _LAST_FYERS_CALL_MONO
+    if now_mono < _RATE_LIMIT_UNTIL:
+        return False
+    min_gap = max(1.0, float(QUOTE_TTL_SEC) - 0.35)
+    if (now_mono - _LAST_FYERS_CALL_MONO) < min_gap:
+        return False
+    _LAST_FYERS_CALL_MONO = now_mono
+    return True
 
 def _release_fyers_4s_slot() -> None:
     global _FYERS_IN_FLIGHT

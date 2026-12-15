@@ -728,7 +728,7 @@ def api_feed_active():
 
 
 _API_STATUS_CACHE = {"ts": 0.0, "payload": None, "refreshing": False}
-_API_STATUS_TTL_SEC = 3.5
+_API_STATUS_TTL_SEC = 2.0
 
 
 def _refresh_api_status_cache():
