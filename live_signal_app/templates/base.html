@@ -1558,9 +1558,9 @@
           const seg = String((r && r.segment) || "").trim().toUpperCase();
           return sym === "NIFTY50" || sym === "NIFTY 50" || seg.includes("NIFTY50-INDEX");
         });
-        if (hit && hit.ltp !== undefined && hit.ltp !== null) {
+        if (hit && hit.ltp !== undefined && hit.ltp !== null && Number(hit.ltp) > 5000) {
           _applyNiftySpot(hit.ltp);
-          if (typeof window.__updateIndexSessionMeta === "function") { window.__updateIndexSessionMeta({ source: "EXCEL_LIVE_15M" }); }
+          if (typeof window.__updateIndexSessionMeta === "function") { window.__updateIndexSessionMeta({ source: hit.source || "EXCEL_LIVE_15M" }); }
           return;
         }
       }

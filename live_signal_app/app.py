@@ -1425,11 +1425,31 @@ def api_excel_live_state():
     src = (request.args.get("source") or "EXCEL").upper()
     if src not in _EXCEL_LIVE_CACHE:
         src = "EXCEL"
+    items_out = [dict(x) if isinstance(x, dict) else x for x in (_EXCEL_LIVE_CACHE.get(src) or [])]
+    try:
+        if get_feed_source_mode() != "EXCEL_FEED" and not is_fyers_api_cut():
+            from data_provider import fetch_latest_candles
+            df_n, n_src = fetch_latest_candles("NIFTY50", allow_fyers=True)
+            lq = (df_n.attrs or {}).get("live_quote") if hasattr(df_n, "attrs") else {}
+            px = float(lq.get("ltp") or 0.0) if isinstance(lq, dict) else 0.0
+            if px <= 5000.0 and df_n is not None and not df_n.empty:
+                px = float(df_n.iloc[-1].get("close") or 0.0)
+            if px > 5000.0:
+                updated = False
+                for it in items_out:
+                    if isinstance(it, dict) and str(it.get("symbol") or "").strip().upper() in ("NIFTY50", "NIFTY 50", "NIFTY"):
+                        it["ltp"] = px
+                        it["source"] = n_src or "FYERS_LIVE"
+                        updated = True
+                if not updated:
+                    items_out.insert(0, {"category": "INDEX", "symbol": "NIFTY50", "segment": "NSE:NIFTY50-INDEX", "ltp": px, "source": n_src or "FYERS_LIVE"})
+    except Exception:
+        pass
     return jsonify({
         "ok": True,
         "source": src,
         "meta": _EXCEL_LIVE_META,
-        "items": _EXCEL_LIVE_CACHE[src],
+        "items": items_out,
     })
 
 
