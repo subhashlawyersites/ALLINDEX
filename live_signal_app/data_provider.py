@@ -28,7 +28,7 @@ _LAST_RATE_LOG = 0.0
 _LAST_FYERS_CALL_MONO = 0.0
 
 HISTORY_TTL_SEC = 180.0
-QUOTE_TTL_SEC = 30.0
+QUOTE_TTL_SEC = 3.0
 RATE_BACKOFF_SEC = 120.0
 MIN_FYERS_INTERVAL_SEC = 2.0
 
@@ -491,7 +491,7 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                                 live_quote = dict(cached_quote[1])
                     except Exception as q_exc:
                         print(f"[Fyers quotes error] {index_key} ({cfg['symbol']}): {q_exc}")
-                elif cached_quote is not None:
+                if not live_quote and cached_quote is not None and isinstance(cached_quote[1], dict):
                     live_quote = dict(cached_quote[1])
 
                 if live_quote:
