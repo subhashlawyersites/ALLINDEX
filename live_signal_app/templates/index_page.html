@@ -3745,6 +3745,17 @@ div.reveal-value-text[data-revealed="1"] {
     if (reasonEl && idx.status_reason) reasonEl.textContent = idx.status_reason;
 
     const liveNum = (idx.spot_price != null) ? idx.spot_price : idx.last_close;
+    const _numSpot = Number(liveNum);
+    if (Number.isFinite(_numSpot) && _numSpot > 0) {
+      const _exactStr = Number.isInteger(_numSpot) ? String(_numSpot) : _numSpot.toFixed(2);
+      const _fmtStr = _numSpot.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.querySelectorAll(`[data-idx-spot="${IDX_KEY}"], [data-spot-price="${IDX_KEY}"]`).forEach((el) => {
+        el.textContent = _fmtStr;
+      });
+      document.querySelectorAll(`[data-live-price="${IDX_KEY}"]`).forEach((el) => {
+        el.textContent = _exactStr;
+      });
+    }
     const pct = (typeof window.computeLiveProgressPct === "function")
       ? window.computeLiveProgressPct(idx, liveNum)
       : Number((idx.target_ladder && idx.target_ladder.progress_pct) || 0);

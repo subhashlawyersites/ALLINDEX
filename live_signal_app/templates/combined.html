@@ -532,7 +532,18 @@
         progLblEl.textContent = `${idx.target_ladder.milestone_label || "Target Progress"} (${pct}%)`;
       }
 
-      const spotSmaEl = document.querySelector(`[data-spot-sma="${idx.index_key}"]`);
+      const _numSpot = Number(liveNum);
+    if (Number.isFinite(_numSpot) && _numSpot > 0) {
+      const _exactStr = Number.isInteger(_numSpot) ? String(_numSpot) : _numSpot.toFixed(2);
+      const _fmtStr = _numSpot.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.querySelectorAll(`[data-idx-spot="${idx.index_key}"], [data-spot-price="${idx.index_key}"]`).forEach((el) => {
+        el.textContent = _fmtStr;
+      });
+      document.querySelectorAll(`[data-live-price="${idx.index_key}"]`).forEach((el) => {
+        el.textContent = _exactStr;
+      });
+    }
+    const spotSmaEl = document.querySelector(`[data-spot-sma="${idx.index_key}"]`);
       if (spotSmaEl) {
         spotSmaEl.textContent = `${spotVal} / ${idx.sma2} / ${idx.sma10}`;
       }
