@@ -1427,7 +1427,13 @@ def api_excel_live_state():
         src = "EXCEL"
     items_out = [dict(x) if isinstance(x, dict) else x for x in (_EXCEL_LIVE_CACHE.get(src) or [])]
     try:
-        if get_feed_source_mode() != "EXCEL_FEED" and not is_fyers_api_cut():
+        has_xl_nifty = any(
+            isinstance(it, dict)
+            and str(it.get("symbol") or "").strip().upper() in ("NIFTY50", "NIFTY 50", "NIFTY")
+            and float(it.get("ltp") or 0.0) > 5000.0
+            for it in items_out
+        )
+        if not has_xl_nifty and not is_fyers_api_cut():
             from data_provider import fetch_latest_candles
             df_n, n_src = fetch_latest_candles("NIFTY50", allow_fyers=True)
             lq = (df_n.attrs or {}).get("live_quote") if hasattr(df_n, "attrs") else {}

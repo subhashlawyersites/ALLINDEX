@@ -1517,9 +1517,14 @@
     const formatted = _fmtSpot(val) || String(num);
     const exactStr = Number.isInteger(num) ? String(num) : num.toFixed(2);
     const topEl = document.getElementById("topActiveFeedSpot");
-    if (topEl && topEl.textContent !== formatted) {
-      topEl.textContent = formatted;
-      topEl.setAttribute("data-prev-num", String(num));
+    if (topEl) {
+      if (topEl.textContent !== formatted) {
+        topEl.textContent = formatted;
+        topEl.setAttribute("data-prev-num", String(num));
+      }
+      if (typeof window.completeTopSpotInitialLoad === "function") {
+        window.completeTopSpotInitialLoad(topEl, num);
+      }
     }
     document.querySelectorAll("[data-nifty50-spot]").forEach((el) => {
       if (el.textContent !== formatted) {
@@ -1565,12 +1570,14 @@
           return;
         }
       }
-      const stRes = await fetch("/api/live-status", { cache: "no-store" });
+      const stRes = await fetch("/api/status", { cache: "no-store" });
       if (stRes && stRes.ok) {
         const st = await stRes.json();
-        const px = st.spot_price ?? st.spot ?? st.ltp ?? (st.nifty50 && (st.nifty50.ltp ?? st.nifty50.spot));
-        if (px !== undefined && px !== null) {
-          _applyNiftySpot(px);
+        const rows = Array.isArray(st && st.indices) ? st.indices : [];
+        const nRow = rows.find((r) => String((r && r.index_key) || "").toUpperCase() === "NIFTY50") || rows[0];
+        const px = nRow ? (nRow.spot_price ?? nRow.live_ltp ?? nRow.last_close) : (st.spot_price ?? st.spot ?? st.ltp);
+        if (px !== undefined && px !== null && Number(px) > 5000) {
+          _applyNiftySpot(px, (nRow && nRow.data_source) || "FYERS_LIVE_15M");
         }
       }
     } catch (_) {
