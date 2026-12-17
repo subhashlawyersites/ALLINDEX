@@ -375,12 +375,11 @@
       options: { responsive: true, maintainAspectRatio: false }
     });
 
-    let pg = data.pagination;
-    curPage = pg.page;
-    totalPages = pg.total_pages;
-        pg = data.pagination || {};
+    const pg = data.pagination || {};
     curPage = Number(pg.page || 1);
     totalPages = Math.max(1, Number(pg.total_pages || 1));
+    window._analyticsCurPage = curPage;
+    window._analyticsTotalPages = totalPages;
     const prevEl = document.getElementById("prevBtn");
     const nextEl = document.getElementById("nextBtn");
     if (prevEl) {
@@ -460,6 +459,8 @@
   }
 
   function changePage(delta) {
+    const activeCur = Number(window._analyticsCurPage || (typeof curPage !== "undefined" ? curPage : 1) || 1);
+    const activeTot = Math.max(1, Number(window._analyticsTotalPages || (typeof totalPages !== "undefined" ? totalPages : 1) || 1));
     ["prevBtn", "nextBtn"].forEach(id => {
       const btn = document.getElementById(id);
       if (btn) {
@@ -467,8 +468,9 @@
         btn.disabled = false;
       }
     });
-    const next = curPage + delta;
-    if (next >= 1 && next <= totalPages) {
+    const next = activeCur + Number(delta || 0);
+    if (next >= 1 && next <= activeTot) {
+      window._analyticsCurPage = next;
       reloadAnalytics(next);
     }
   }
