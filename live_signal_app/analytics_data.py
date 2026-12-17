@@ -196,11 +196,12 @@ def _sanitize_and_dedup_trades_df(df: pd.DataFrame) -> pd.DataFrame:
     work["_dedup_dir"] = work.get("direction", "").astype(str).str.strip().str.upper()
     work["_dedup_entry"] = pd.to_numeric(work.get("entry_price"), errors="coerce").round(2)
     work["_non_null_score"] = work.notna().sum(axis=1)
-    work = work.sort_values(["_src_rank", "_non_null_score"], ascending=True).drop_duplicates(
-        subset=["_dedup_idx", "_dedup_date", "_dedup_dir", "_dedup_entry"],
+    work["_has_exit"] = work.get("exit_reason", "").astype(str).str.strip().ne("").astype(int)
+    work = work.sort_values(["_src_rank", "_has_exit", "_non_null_score"], ascending=True).drop_duplicates(
+        subset=["_dedup_idx", "_dedup_date", "_dedup_entry"],
         keep="last",
     )
-    drop_cols = [c for c in work.columns if c.startswith("_dedup_") or c in ("_src_rank", "_non_null_score")]
+    drop_cols = [c for c in work.columns if c.startswith("_dedup_") or c in ("_src_rank", "_has_exit", "_non_null_score")]
     return work.drop(columns=drop_cols).reset_index(drop=True)
 
 
