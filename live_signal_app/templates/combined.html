@@ -553,7 +553,12 @@
       }
       const atmEl = document.querySelector(`[data-atm="${idx.index_key}"]`);
       if (atmEl && idx.strike_ladder) {
-        atmEl.textContent = `${idx.strike_ladder.atm || '-'} (${idx.strike_ladder.direction || 'CALL'})`;
+        const _stUp = String(idx.status || '').toUpperCase();
+        const _dirUp = String(idx.direction || '').toUpperCase();
+        const _dispDir = _stUp.endsWith('_CALL') || _dirUp === 'CALL'
+          ? 'CALL'
+          : (_stUp.endsWith('_PUT') || _dirUp === 'PUT' ? 'PUT' : (idx.strike_ladder.direction || 'CALL'));
+        atmEl.textContent = `${idx.strike_ladder.atm || '-'} (${_dispDir})`;
       }
     });
   };

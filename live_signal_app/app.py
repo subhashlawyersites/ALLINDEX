@@ -356,7 +356,14 @@ def _build_all_states() -> tuple[list[dict], dict[str, str], dict]:
         st["monitored_trade"] = mon
         ref_entry = mon["entry_price"] if mon else st["entry_price"]
         ref_sl = mon["sl_price"] if mon else st["stop_price"]
-        ref_dir = mon["direction"] if mon else (st["armed_dir"] or ("PUT" if st["status"].endswith("PUT") else "CALL"))
+        _st_status = str(st.get("status") or "").upper()
+        _st_dir = str(st.get("direction") or "").upper()
+        if _st_status.endswith("_CALL") or _st_dir == "CALL":
+            ref_dir = "CALL"
+        elif _st_status.endswith("_PUT") or _st_dir == "PUT":
+            ref_dir = "PUT"
+        else:
+            ref_dir = mon["direction"] if mon else (st["armed_dir"] or "CALL")
 
         st["target_ladder"] = build_target_ladder(
             direction=ref_dir,
