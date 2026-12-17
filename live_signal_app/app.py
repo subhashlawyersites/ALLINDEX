@@ -1,5 +1,6 @@
 import json
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -520,6 +521,11 @@ def single_index_page(index_slug: str):
             active_feed_index=active_feed,
         ), 404
 
+    if key == "SENSEX":
+        try:
+            _df_sx, _src_sx = fetch_latest_candles("SENSEX", allow_fyers=True)
+        except Exception:
+            pass
     states, sources, fyers_status = _build_all_states()
     state = next(item for item in states if item["index_key"] == key)
     now_str = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")

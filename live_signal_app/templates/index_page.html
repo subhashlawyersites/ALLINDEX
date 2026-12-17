@@ -1270,7 +1270,8 @@ div.reveal-value-text[data-revealed="1"] {
   window.onLiveStatusUpdate = function(data) {
     if (data && Array.isArray(data.indices)) {
       const activeKey = data.active_feed_index || "NIFTY50";
-      const activeItem = data.indices.find(i => i.index_key === activeKey) || data.indices.find(i => i.feed_enabled);
+      window.__currentActiveFeedIndex = String(activeKey).toUpperCase();
+      const activeItem = data.indices.find(i => String(i && i.index_key || "").toUpperCase() === String(activeKey).toUpperCase());
       const allottedEl = document.getElementById("topFeedAllottedText");
       if (allottedEl) allottedEl.textContent = `Live Feed Connection Allotted to ${activeKey}`;
       const spotBar = document.getElementById("topActiveFeedSpot");
@@ -1282,6 +1283,8 @@ div.reveal-value-text[data-revealed="1"] {
         const v = Number((activeItem.spot_price != null) ? activeItem.spot_price : activeItem.last_close);
         if (Number.isFinite(v)) {
           spotBar.textContent = v.toFixed(2);
+          if (typeof window.setTopSpotLoading === "function") window.setTopSpotLoading(false);
+          if (typeof window.setFeedTrafficState === "function") window.setFeedTrafficState("ready");
           if (typeof window.completeTopSpotInitialLoad === "function") {
             window.completeTopSpotInitialLoad(spotBar, v);
           } else if (typeof window.applyDeltaFlash === "function") {

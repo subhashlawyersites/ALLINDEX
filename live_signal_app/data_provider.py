@@ -422,7 +422,7 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
     is_nifty50 = str(index_key or '').strip().upper() == 'NIFTY50'
     if allow_fyers and is_fyers_api_cut():
         allow_fyers = False
-    if allow_fyers and is_nifty50 and client_id and access_token:
+    if allow_fyers and client_id and access_token:
         now_mono = time.monotonic()
         with _CACHE_LOCK:
             cached_hist = _HISTORY_CACHE.get(index_key)
@@ -454,7 +454,7 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 live_quote = {}
                 if cached_quote is not None and (now_mono - cached_quote[0]) < eff_quote_ttl:
                     live_quote = dict(cached_quote[1])
-                elif is_nifty50 and _try_acquire_fyers_4s_slot(now_mono):
+                elif _try_acquire_fyers_4s_slot(now_mono):
                     try:
                         q_resp = fyers.quotes(data={"symbols": cfg["symbol"]})
                         if _is_rate_limited(q_resp):
@@ -505,6 +505,9 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
                 base_csv_df = _load_csv_fallback(index_key)
                 last_epoch = int(base_csv_df["epoch"].max()) if not base_csv_df.empty else None
                 to_dt = now_ist - timedelta(minutes=1)
+                stale_history = (not is_nifty50) and (
+                    last_epoch is None or (now_ist.timestamp() - float(last_epoch)) > 18000
+                )
                 if last_epoch is not None:
                     anchor_dt = datetime.fromtimestamp(last_epoch, tz=IST) - timedelta(days=1)
                     from_dt = min(anchor_dt, to_dt)
@@ -536,7 +539,7 @@ def fetch_latest_candles(index_key: str, lookback_days: int = 10, allow_fyers: b
 
                     if is_historical_only and hist_cache_key in disk_cache:
                         resp = disk_cache[hist_cache_key]
-                    elif (session_open or force_refresh) and _acquire_fyers_slot():
+                    elif (session_open or force_refresh or stale_history) and _acquire_fyers_slot():
                         resp = fyers.history(data=payload)
                         if is_historical_only and isinstance(resp, dict) and resp.get("s") == "ok" and resp.get("candles"):
                             disk_cache[hist_cache_key] = resp
