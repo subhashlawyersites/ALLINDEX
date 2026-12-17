@@ -154,7 +154,7 @@
         </label>
         <label>
           Option (CALL / PUT) or Stock Name
-          <input type="text" id="instrumentDetail" name="instrument_detail" placeholder="e.g. 26000 CE (CALL), 63500 PE (PUT), NSE:SALASAR-EQ" required />
+          <input type="text" id="instrumentDetail" name="instrument_detail" placeholdere.g. 26000 CE (CALL), 63500 PE (PUT), NSE:SALASAR-EQ"e.g. 26000 CE (CALL), 63500 PE (PUT), NSE:SALASAR-EQ required />
         </label>
         <label>
           Lots / Qty Purchased
@@ -162,7 +162,7 @@
         </label>
         <label>
           Exit at (%)
-          <input type="number" step="0.01" id="exitPct" name="exit_pct" placeholder="e.g. 25 or -15" />
+          <input type="number" step="0.01" id="exitPct" name="exit_pct" placeholdere.g. 25 or -15"e.g. 25 or -15 />
         </label>
         <label>
           Earned Profit / Loss (MTM)
@@ -170,7 +170,7 @@
         </label>
         <label>
           Net P/L (Next-Day Contract Note)
-          <input type="number" step="0.01" id="netPnl" name="net_pnl" placeholder="Leave blank if pending" />
+          <input type="number" step="0.01" id="netPnl" name="net_pnl" placeholderLeave blank if pending"Leave blank if pending />
         </label>
         <div class="chk-row">
           <input type="checkbox" id="target100Hit" name="target_100_hit" />
@@ -178,7 +178,7 @@
         </div>
         <label style="grid-column: span 2;">
           Notes (Optional)
-          <input type="text" id="notes" name="notes" placeholder="Order remarks, contract note reference, etc." />
+          <input type="text" id="notes" name="notes" placeholderOrder remarks, contract note reference, etc."Order remarks, contract note reference, etc. />
         </label>
       </div>
 
@@ -203,8 +203,8 @@
   </div>
 
   <div class="card">
-    <h2>Periodic FYERS Realised P&amp;L CSV Import (Auto-Deduplicated)</h2>
-    <div class="sub" style="margin-bottom:12px;">Choose a downloaded FYERS Realised P&amp;L CSV file and click <strong>Import CSV &amp; Sync</strong>. Duplicate trades are skipped automatically and charts/totals refresh right away.</div>
+    <h2>Periodic FAPI Realised P&amp;L CSV Import (Auto-Deduplicated)</h2>
+    <div class="sub" style="margin-bottom:12px;">Choose a downloaded FAPI Realised P&amp;L CSV file and click <strong>Import CSV &amp; Sync</strong>. Duplicate trades are skipped automatically and charts/totals refresh right away.</div>
     <div class="actions" style="margin-top:0;">
       <input type="file" id="csvFileInput" accept=".csv,text/csv" multiple />
       <button type="button" class="btn btn-primary" id="uploadCsvBtn">Import CSV &amp; Sync</button>
@@ -264,7 +264,7 @@
       </label>
       <label>
         Quick Date List
-        <select id="filterDateSelect" aria-label="Select trade date">
+        <select id="filterDateSelect" aria-labelSelect trade date"Select trade date>
           <option value="">All Dates</option>
         </select>
       </label>
@@ -378,15 +378,15 @@
     </label>
     <label>
       Amount (INR)
-      <input type="number" step="0.01" min="0.01" id="fundAmount" placeholder="0.00" required />
+      <input type="number" step="0.01" min="0.01" id="fundAmount" placeholder0.00"0.00 required />
     </label>
     <label>
       Mode / Ref
-      <input type="text" id="fundMode" placeholder="UPI / NEFT / Bank" />
+      <input type="text" id="fundMode" placeholderUPI / NEFT / Bank"UPI / NEFT / Bank />
     </label>
     <label>
       Notes
-      <input type="text" id="fundNotes" placeholder="Optional note" />
+      <input type="text" id="fundNotes" placeholderOptional note"Optional note />
     </label>
     <div class="actions" style="margin:0;">
       <button type="submit" class="btn btn-primary" id="saveFundBtn">Save Fund Entry</button>

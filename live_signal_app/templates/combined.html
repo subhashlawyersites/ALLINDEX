@@ -2,9 +2,9 @@
 {% block content %}
 <div class="card" id="homeFyersLoginCard" style="margin-bottom:16px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
   
-    <h3 style="margin:0 0 4px 0;">One-Click Fyers Login</h3>
+    <h3 style="margin:0 0 4px 0;">One-Click FAPI Login</h3>
   
-  <a class="btn primary" href="/fyers/login" style="text-decoration:none; display:inline-block;">Login / Refresh Fyers (1-Click)</a>
+  <a class="btn primary" href="/fyers/login" style="text-decoration:none; display:inline-block;">Login / Refresh FAPI (1-Click)</a>
   <a class="btn" href="/odometer-charts" style="text-decoration:none; display:inline-block;">Charts</a>
 </div>
 
@@ -186,13 +186,13 @@
           <option value="sensex">SENSEX</option>
         </select>
         <label for="fFromDate" class="muted" style="font-size:12px;">From</label>
-        <input id="fFromDate" type="date" class="ctrl" style="color-scheme:dark;" title="From Date" onclick="if(this.showPicker)this.showPicker()" onchange="reloadAnalytics(1)" />
+        <input id="fFromDate" type="date" class="ctrl" style="color-scheme:dark;" titleFrom Date"From Date onclick="if(this.showPicker)this.showPicker()" onchange="reloadAnalytics(1)" />
         <label for="fToDate" class="muted" style="font-size:12px;">To</label>
-        <input id="fToDate" type="date" class="ctrl" style="color-scheme:dark;" title="To Date" onclick="if(this.showPicker)this.showPicker()" onchange="reloadAnalytics(1)" />
-        <input id="fMinPts" type="number" step="any" class="ctrl" style="width:92px;" placeholder="Min Pts" onchange="reloadAnalytics(1)" />
-        <input id="fMaxPts" type="number" step="any" class="ctrl" style="width:92px;" placeholder="Max Pts" onchange="reloadAnalytics(1)" />
-        <input id="fMinRPct" type="number" step="any" class="ctrl" style="width:92px;" placeholder="Min R%" onchange="reloadAnalytics(1)" />
-        <input id="fMaxRPct" type="number" step="any" class="ctrl" style="width:92px;" placeholder="Max R%" onchange="reloadAnalytics(1)" />
+        <input id="fToDate" type="date" class="ctrl" style="color-scheme:dark;" titleTo Date"To Date onclick="if(this.showPicker)this.showPicker()" onchange="reloadAnalytics(1)" />
+        <input id="fMinPts" type="number" step="any" class="ctrl" style="width:92px;" placeholderMin Pts"Min Pts onchange="reloadAnalytics(1)" />
+        <input id="fMaxPts" type="number" step="any" class="ctrl" style="width:92px;" placeholderMax Pts"Max Pts onchange="reloadAnalytics(1)" />
+        <input id="fMinRPct" type="number" step="any" class="ctrl" style="width:92px;" placeholderMin R%"Min R% onchange="reloadAnalytics(1)" />
+        <input id="fMaxRPct" type="number" step="any" class="ctrl" style="width:92px;" placeholderMax R%"Max R% onchange="reloadAnalytics(1)" />
         <select id="fSource" class="ctrl" onchange="reloadAnalytics(1)">
           <option value="both" selected>Source: Both</option>
           <option value="local">Source: Local</option>

@@ -4,7 +4,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Live Excel &amp; FYERS API Signal Lab</title>
+  <title>Live Excel &amp; FAPI API Signal Lab</title>
   <style>
     :root {
       --bg: #070b14;
@@ -71,8 +71,8 @@
 <div class="wrap">
   <div class="topbar">
     <div>
-      <h1>Live Excel &amp; FYERS API Signal Lab</h1>
-      <div class="sub">Test signals using either <strong>Live Excel Data</strong> (FYERS One sheet bridge) or <strong>FYERS API</strong> without altering existing routes or P/L logic.</div>
+      <h1>Live Excel &amp; FAPI API Signal Lab</h1>
+      <div class="sub">Test signals using either <strong>Live Excel Data</strong> (FAPI One sheet bridge) or <strong>FAPI API</strong> without altering existing routes or P/L logic.</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a class="btn" href="/">Main Terminal</a>
@@ -89,7 +89,7 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button type="button" class="btn btn-active" id="srcExcelBtn">Live Excel Data</button>
-        <button type="button" class="btn" id="srcFyersBtn">FYERS API</button>
+        <button type="button" class="btn" id="srcFyersBtn">FAPI API</button>
         <button type="button" class="btn btn-primary" id="refreshFeedBtn">Refresh / Sync Now</button>
         <span class="sub" id="feedStatusMsg"></span>
         <span class="sub" id="excelSheetMeta">Sheet1: A2=NIFTY50, A3=GOLDPETAL, B2=HB, C2=LIVE</span>
@@ -113,7 +113,7 @@
         </label>
         <label>
           Symbol / Name
-          <input type="text" id="qSymbol" placeholder="e.g. NIFTY50, GOLD-FUT, 26000 CE, RELIANCE" required />
+          <input type="text" id="qSymbol" placeholdere.g. NIFTY50, GOLD-FUT, 26000 CE, RELIANCE"e.g. NIFTY50, GOLD-FUT, 26000 CE, RELIANCE required />
         </label>
         <label>
           Exchange / Segment
@@ -133,7 +133,7 @@
         </label>
         <label>
           Excel Cell / Sheet Ref
-          <input type="text" id="qCellRef" placeholder="e.g. LiveSheet!B4" />
+          <input type="text" id="qCellRef" placeholdere.g. LiveSheet!B4"e.g. LiveSheet!B4 />
         </label>
       </div>
       <div class="actions">

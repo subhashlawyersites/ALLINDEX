@@ -1148,10 +1148,10 @@
   </div>
   </div>
 
-  <aside id="appSidebar" class="app-sidebar is-collapsed" aria-label="Navigation and controls sidebar">
+  <aside id="appSidebar" class="app-sidebar is-collapsed" aria-labelNavigation and controls sidebar"Navigation and controls sidebar>
     <div class="sidebar-header">
       <span class="sidebar-heading">Controls &amp; Views</span>
-      <button type="button" class="btn" id="sidebarCollapseBtn" title="Collapse/Expand sidebar" style="padding:3px 8px;font-size:0.76rem;">&#10095;</button>
+      <button type="button" class="btn" id="sidebarCollapseBtn" titleCollapse/Expand sidebar"Collapse/Expand sidebar style="padding:3px 8px;font-size:0.76rem;">&#10095;</button>
     </div>
 
     <div class="sidebar-scroll" id="morphDrawerPanel">
@@ -1163,7 +1163,7 @@
           </button>
           <div class="nav-group-items">
             <div class="nav-group-inner">
-              <nav class="nav" aria-label="Index and page views">
+              <nav class="nav" aria-labelIndex and page views"Index and page views>
                 <a href="/" class="{{ 'active' if active_nav == 'combined' else '' }}">Combined</a>
                 <a href="/nifty50" class="{{ 'active' if active_nav == 'nifty50' else '' }}">NIFTY 50</a>
                 <a href="/sensex" class="{{ 'active' if active_nav == 'sensex' else '' }}">SENSEX</a>
@@ -1181,10 +1181,10 @@
           </button>
           <div class="nav-group-items">
             <div class="nav-group-inner">
-              <nav class="nav" aria-label="Watchlist and authentication">
+              <nav class="nav" aria-labelWatchlist and authentication"Watchlist and authentication>
                 <a href="/watchlist" class="{{ 'active' if active_nav == 'watchlist' else '' }}">Watchlist</a>
-                <a href="/auth" class="{{ 'active' if active_nav == 'auth' else '' }}">Fyers Auth</a>
-                <button id="sigDiagBtn" type="button" title="Test Fyers Auth, Live Feed, Supabase & Signal Engine" style="padding:6px 11px;border-radius:8px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#f8fafc;font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap;">&#128225; Signal Check</button>
+                <a href="/auth" class="{{ 'active' if active_nav == 'auth' else '' }}">FAPI Auth</a>
+                <button id="sigDiagBtn" type="button" titleTest Fyers Auth, Live Feed, Supabase & Signal Engine"Test Fyers Auth, Live Feed, Supabase & Signal Engine style="padding:6px 11px;border-radius:8px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#f8fafc;font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap;">&#128225; Signal Check</button>
               </nav>
             </div>
           </div>
@@ -1218,7 +1218,7 @@
             <div class="nav-group-inner">
               <div class="meta">
                 <span class="badge {{ 'good' if fyers_status and fyers_status.connected else 'warn' }}" id="fyersBadge">
-                  Fyers: {{ 'CONNECTED' if fyers_status and fyers_status.connected else 'OFFLINE/CSV' }}
+                  FAPI: {{ 'CONNECTED' if fyers_status and fyers_status.connected else 'OFFLINE/CSV' }}
                 </span>
                 <span class="badge good" id="liveStreamBadge">STREAM: LIVE</span>
                 <span>{{ now_str }}</span>

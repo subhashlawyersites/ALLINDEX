@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-  <h1>Fyers Authorization &amp; Connection Setup</h1>
-  <p class="muted">Use 1-Click Fyers Login to authenticate daily with Fyers API v3 and store your session token on the server.</p>
+  <h1>FAPI Authorization &amp; Connection Setup</h1>
+  <p class="muted">Use 1-Click FAPI Login to authenticate daily with FAPI API v3 and store your session token on the server.</p>
 
   {% if auth_result %}
   <div class="card" style="margin-bottom:16px; border-color: {{ 'var(--good)' if auth_result.ok else 'var(--bad)' }};">
@@ -12,8 +12,8 @@
 
   <div class="grid-2">
     <div class="card">
-      <h3 style="margin-top:0;">One-Click Fyers Login</h3>
-      <a class="btn primary" href="/fyers/login" style="text-decoration:none; display:inline-block;">Login / Refresh Fyers (1-Click)</a>
+      <h3 style="margin-top:0;">One-Click FAPI Login</h3>
+      <a class="btn primary" href="/fyers/login" style="text-decoration:none; display:inline-block;">Login / Refresh FAPI (1-Click)</a>
     </div>
 
     <div class="card">
@@ -27,7 +27,7 @@
       <div class="row-kv"><span>App ID:</span><code>{{ cfg.client_id or 'Missing' }}</code></div>
       <div class="row-kv"><span>Access Token Saved:</span><strong>{{ 'Yes' if cfg.has_token else 'No' }}</strong></div>
       <div class="row-kv"><span>Redirect URI:</span><code>{{ cfg.redirect_uri }}</code></div>
-      <p class="muted" style="margin-top:12px;">If Fyers is unauthenticated, the signal engine falls back to local 15m CSV files.</p>
+      <p class="muted" style="margin-top:12px;">If FAPI is unauthenticated, the signal engine falls back to local 15m CSV files.</p>
     </div>
   </div>
 {% endblock %}
