@@ -611,11 +611,17 @@ div.reveal-value-text[data-revealed="1"] {
 
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><h3 style="margin-top:0;">Exit Levels &amp; Target Ladder </h3></div><div data-card-collapse-body>
-      <div class="row-kv"><span>Progress (-1.0R SL &rarr; +1.0R):</span><strong data-idx-progress-pct="{{ state.index_key }}">{{ state.target_ladder.progress_pct }}%</strong></div>
-      <div class="progress-wrap"><div class="progress-fill" data-idx-progress-fill="{{ state.index_key }}" style="width:{{ state.target_ladder.progress_pct }}%;"></div></div>
-      <div class="muted" data-idx-progress-label="{{ state.index_key }}" style="margin-bottom:8px;">{{ state.target_ladder.milestone_label }}</div>
+      <div class="row-kv"><span>Target Progress (Entry &rarr; 0.60R):</span><strong data-idx-progress-pct="{{ state.index_key }}">{{ state.target_ladder.entry_to_target_pct }}%</strong></div>
+      <div class="progress-wrap"><div class="progress-fill" data-idx-progress-fill="{{ state.index_key }}" style="width:{{ state.target_ladder.entry_to_target_pct }}%;"></div></div>
+      <div class="row-kv"><span>Move vs Entry:</span><strong>{{ "%+.2f"|format(state.target_ladder.pts_from_entry or 0.0) }} pts</strong></div>
+      <div class="muted" data-idx-progress-label="{{ state.index_key }}" style="margin-bottom:8px;">{{ state.target_ladder.milestone_label }} (SL&rarr;+1R: {{ state.target_ladder.progress_pct }}%)</div>
       <div class="row-kv"><span>Exit - Stop Loss (SL):</span><strong class="neg">{{ state.monitored_trade.sl_price if state.monitored_trade else (state.stop_price or '-') }}</strong></div>
       <div class="row-kv"><span>Exit - Primary Target (60% / 0.60R):</span><strong class="pos">{{ state.monitored_trade.target_price if state.monitored_trade else (state.target_price or '-') }}</strong></div>
+      {% if state.target_ladder.active %}
+      <div class="row-kv"><span>Risk (SL &rarr; Entry):</span><strong class="neg">{{ state.target_ladder.risk_pts }} pts (₹{{ "{:,.2f}".format(state.target_ladder.risk_lot_val) }})</strong></div>
+      <div class="row-kv"><span>Reward (Entry &rarr; 60%):</span><strong class="pos">{{ state.target_ladder.reward_60_pts }} pts (₹{{ "{:,.2f}".format(state.target_ladder.reward_60_lot_val) }})</strong></div>
+      <div class="row-kv"><span>Diff (Reward &minus; Risk, 65 qty):</span><strong>{{ "%+.2f"|format(state.target_ladder.diff_pts) }} pts (₹{{ "{:+,.2f}".format(state.target_ladder.diff_lot_val) }})</strong></div>
+      {% endif %}
       <div class="row-kv"><span>Exit - Session Cutoff:</span><strong>15:15 IST (EOD)</strong></div>
       <hr style="border:0; border-top:1px solid var(--border); margin:8px 0;">
       {% for lvl in state.target_ladder.levels %}

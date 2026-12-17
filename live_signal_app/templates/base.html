@@ -378,13 +378,38 @@
     }
     .alert-toast {
       display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       background: var(--panel);
       border: 1px solid var(--accent);
-      border-left: 5px solid var(--bad);
+      border-left: 6px solid var(--bad);
       border-radius: 8px;
-      padding: 10px 14px;
+      padding: 12px 16px;
       margin-bottom: 14px;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.28);
+    }
+    .alert-toast.is-urgent {
+      border-color: var(--bad);
+      border-left-width: 7px;
+      background: color-mix(in srgb, var(--bad) 12%, var(--panel));
+    }
+    .alert-toast.is-target {
+      border-color: var(--good);
+      border-left: 7px solid var(--good);
+      background: color-mix(in srgb, var(--good) 12%, var(--panel));
+    }
+    .alert-toast-dismiss {
+      flex: 0 0 auto;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
     }
     .progress-wrap {
       background: var(--panel-2);
@@ -721,6 +746,51 @@
       font-size: 0.76rem !important;
       line-height: 1.15;
     }
+    .custom-odo-saffron-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      color: #140a00;
+      background: linear-gradient(145deg, #ffb84d 0%, #ff9933 52%, #f57c00 100%);
+      border: 1.5px solid rgba(255, 224, 178, 0.85);
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.65),
+        inset 0 -3px 5px rgba(154, 52, 18, 0.45),
+        0 4px 10px rgba(0, 0, 0, 0.42),
+        0 0 12px rgba(255, 153, 51, 0.65),
+        0 0 22px rgba(255, 179, 71, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .custom-odo-saffron-btn:hover {
+      transform: translateY(-1px) scale(1.02);
+      filter: brightness(1.06);
+      box-shadow:
+        inset 0 2px 4px rgba(255, 255, 255, 0.78),
+        inset 0 -3px 5px rgba(154, 52, 18, 0.5),
+        0 6px 14px rgba(0, 0, 0, 0.48),
+        0 0 16px rgba(255, 153, 51, 0.9),
+        0 0 28px rgba(255, 179, 71, 0.55);
+    }
+    .custom-odo-saffron-btn:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow:
+        inset 0 3px 6px rgba(124, 45, 18, 0.55),
+        inset 0 -1px 2px rgba(255, 255, 255, 0.4),
+        0 0 10px rgba(255, 153, 51, 0.75);
+    }
+    .custom-odo-saffron-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fffbeb;
+      box-shadow: 0 0 8px #ffffff, 0 0 14px #ff9933;
+    }
   </style>
   <div id="topLiveFeedBar" class="feed-bar" role="status">
     <div class="feed-group">
@@ -808,6 +878,7 @@
         <a class="live-meter-btn charts-blink-btn" id="openChartsBtn" href="/odometer-charts" style="text-decoration:none;">Charts</a>
         <a class="live-meter-btn" id="openOdometerBtn" href="/odometer"><span class="live-meter-dot" aria-hidden="true"></span>Odometer</a>
         <a class="live-meter-btn" id="openManualOdometerBtn" href="/manual-odometer"><span class="live-meter-dot" aria-hidden="true"></span>Manual Odometer</a>
+        <a class="custom-odo-saffron-btn" id="openCustomOdometerBtn" href="/custom-odometer"><span class="custom-odo-saffron-dot" aria-hidden="true"></span>Custom Odometer</a>
         <a class="live-meter-btn" id="openRealPnlBtn" href="/real-pnl"><span class="live-meter-dot" aria-hidden="true"></span>Real P&amp;L</a>
         <button class="btn" type="button" onclick="toggleTheme()">Theme</button>
       </div>
@@ -980,19 +1051,51 @@
       localStorage.setItem("signal_sound", soundEnabled ? "on" : "off");
       updateSoundBtn();
     }
-    function playChime() {
+    const _baseTitle = document.title;
+    function _setAlertTitle(activeText) {
+      document.title = activeText ? `🚨 ${activeText} | ${_baseTitle}` : _baseTitle;
+    }
+    function _playTone(ctx, freq, startOffset, duration, peakGain, waveType = "triangle") {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t0 = ctx.currentTime + startOffset;
+      osc.type = waveType;
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(peakGain, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.02);
+    }
+    function playChime(ev = null) {
       if (!soundEnabled) return;
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = 740;
-        gain.gain.value = 0.08;
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        setTimeout(() => { osc.stop(); ctx.close(); }, 220);
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+          ctx.resume().catch(() => {});
+        }
+        const label = `${ev?.type || ""} ${ev?.message || ""}`.toUpperCase();
+        const isUrgent = /SL|STOP|BREACH|EXIT|EOD|ERROR|FAIL|CUT/.test(label);
+        const isTarget = /TARGET|60%|ENTRY|SIGNAL|BUY|CALL|PUT/.test(label);
+        if (isUrgent) {
+          _playTone(ctx, 880, 0.00, 0.14, 0.22, "sawtooth");
+          _playTone(ctx, 620, 0.16, 0.16, 0.22, "sawtooth");
+          _playTone(ctx, 880, 0.42, 0.14, 0.22, "sawtooth");
+          _playTone(ctx, 620, 0.58, 0.18, 0.22, "sawtooth");
+          setTimeout(() => { ctx.close().catch(() => {}); }, 950);
+        } else if (isTarget) {
+          _playTone(ctx, 660, 0.00, 0.13, 0.18, "triangle");
+          _playTone(ctx, 880, 0.15, 0.13, 0.18, "triangle");
+          _playTone(ctx, 1046.5, 0.30, 0.22, 0.20, "triangle");
+          setTimeout(() => { ctx.close().catch(() => {}); }, 700);
+        } else {
+          _playTone(ctx, 740, 0.00, 0.14, 0.16, "triangle");
+          _playTone(ctx, 920, 0.16, 0.18, 0.16, "triangle");
+          setTimeout(() => { ctx.close().catch(() => {}); }, 520);
+        }
       } catch (e) {}
     }
     function isWithinAlertWindowIST() {
@@ -1014,15 +1117,92 @@
       }
     }
 
-    function displayAlertBanner(ev, withPopupAndSound = true) {
+    let _activeAlertFingerprint = "";
+    function _istDateKey() {
+      try {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).format(new Date());
+      } catch (_e) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+    function _alertFingerprint(ev) {
+      if (!ev) return "";
+      const day = _istDateKey();
+      const idx = String(ev.index || "").trim().toUpperCase();
+      const typ = String(ev.type || "").trim().toUpperCase();
+      const msg = String(ev.message || "").trim();
+      return msg ? `${day}|${idx}|${typ}|${msg}` : `${day}|${String(ev.id || "")}`;
+    }
+    function _loadDismissedSet() {
+      const day = _istDateKey();
+      const storageKey = `dismissed_alerts_${day}`;
+      try {
+        const raw = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        return new Set(Array.isArray(raw) ? raw : []);
+      } catch (_e) {
+        return new Set();
+      }
+    }
+    function _saveDismissedFingerprint(fp) {
+      if (!fp) return;
+      const day = _istDateKey();
+      const storageKey = `dismissed_alerts_${day}`;
+      const set = _loadDismissedSet();
+      set.add(fp);
+      const trimmed = Array.from(set).slice(-200);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(trimmed));
+      } catch (_e) {}
+    }
+    function isAlertDismissed(ev) {
+      const fp = _alertFingerprint(ev);
+      if (!fp) return false;
+      return _loadDismissedSet().has(fp);
+    }
+    function dismissAlertBanner() {
+      if (_activeAlertFingerprint) {
+        _saveDismissedFingerprint(_activeAlertFingerprint);
+      }
       const box = document.getElementById("criticalAlertBox");
       if (box) {
-        box.style.display = "block";
-        box.innerHTML = `<strong>CRITICAL ALERT [${ev.index} &middot; ${ev.type}]:</strong> ${ev.message} <span class="muted">(${ev.time})</span>`;
+        box.style.display = "none";
+        box.classList.remove("is-urgent", "is-target");
       }
-      if (withPopupAndSound && !document.hidden && isWithinAlertWindowIST()) {
-        playChime();
+      _activeAlertFingerprint = "";
+      _setAlertTitle("");
+    }
+    function displayAlertBanner(ev, withPopupAndSound = true) {
+      const fp = _alertFingerprint(ev);
+      if (withPopupAndSound && fp && _loadDismissedSet().has(fp)) {
+        return;
+      }
+      _activeAlertFingerprint = fp;
+      const box = document.getElementById("criticalAlertBox");
+      const label = `${ev?.type || ""} ${ev?.message || ""}`.toUpperCase();
+      const isUrgent = /SL|STOP|BREACH|EXIT|EOD|ERROR|FAIL|CUT/.test(label);
+      const isTarget = /TARGET|60%|ENTRY|SIGNAL|BUY|CALL|PUT/.test(label);
+      if (box) {
+        box.style.display = "flex";
+        box.classList.remove("is-urgent", "is-target");
+        if (isUrgent) box.classList.add("is-urgent");
+        else if (isTarget) box.classList.add("is-target");
+        box.innerHTML = `
+          <div>
+            <strong>CRITICAL ALERT [${ev.index} &middot; ${ev.type}]:</strong> ${ev.message}
+            <span class="muted">(${ev.time})</span>
+          </div>
+          <button type="button" class="alert-toast-dismiss" onclick="dismissAlertBanner()">Dismiss</button>
+        `;
+      }
+      if (withPopupAndSound && isWithinAlertWindowIST()) {
+        playChime(ev);
         showBrowserPopup(`${ev.index} · ${ev.type}`, ev.message);
+        _setAlertTitle(`${ev.index} ${ev.type}`);
       }
     }
     async function triggerTestAlert() {
@@ -1063,15 +1243,22 @@
     }
 
     async function pollCriticalEvents() {
-      if (document.hidden || !isWithinAlertWindowIST()) return;
+      if (!isWithinAlertWindowIST()) return;
       try {
         const res = await fetch("/api/events");
         const data = await res.json();
         const evs = data.events || [];
-        if (evs.length > 0 && evs[0].id !== lastSeenAlertId) {
-          lastSeenAlertId = evs[0].id;
-          localStorage.setItem("last_seen_alert_id", lastSeenAlertId);
-          displayAlertBanner(evs[0], true);
+        if (evs.length > 0) {
+          const latest = evs[0];
+          const fp = _alertFingerprint(latest);
+          const dismissed = _loadDismissedSet();
+          if (latest.id !== lastSeenAlertId) {
+            lastSeenAlertId = latest.id;
+            localStorage.setItem("last_seen_alert_id", lastSeenAlertId);
+            if (!dismissed.has(fp)) {
+              displayAlertBanner(latest, true);
+            }
+          }
         }
       } catch (e) {}
     }

@@ -1289,6 +1289,11 @@ def odometer_page():
     return render_template("odometer.html")
 
 
+@app.route("/custom-odometer")
+def custom_odometer_page():
+    return render_template("custom_odometer.html")
+
+
 
 # --- Hybrid Live Pipeline (Excel COM + FYERS API + Persistent Cache) ---
 _PIPELINE_CACHE_FILE = Path(__file__).resolve().parent / "data" / "excel_live_cache.json"

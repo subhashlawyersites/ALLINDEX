@@ -23,6 +23,7 @@ def build_target_ladder(
     entry_price: Optional[float],
     sl_price: Optional[float],
     current_price: Optional[float],
+    lot_size: int = 65,
 ) -> dict:
     """
     Computes 50%, 60% (primary strategy target), 70%, 80%, 90%, and 100% R target levels
@@ -56,32 +57,38 @@ def build_target_ladder(
             "is_primary": pct == 60,
         })
 
+    primary_target_price = (entry_price + 0.60 * risk_pts) if is_call else (entry_price - 0.60 * risk_pts)
+    primary_leg_pts = max(0.01, abs(primary_target_price - entry_price))
+
     # Map current_price relative to SL (-1.0R -> 0%) and +1.0R (100%)
     progress_pct = 0.0
+    entry_to_target_pct = 0.0
+    pts_from_entry = 0.0
     milestone_label = "No live price"
     if current_price is not None and risk_pts > 0:
         if is_call:
             r_progress = (current_price - sl_price) / (2.0 * risk_pts)
+            pts_from_entry = round(float(current_price - entry_price), 2)
+            raw_tgt_pct = (pts_from_entry / primary_leg_pts) * 100.0
         else:
             r_progress = (sl_price - current_price) / (2.0 * risk_pts)
+            pts_from_entry = round(float(entry_price - current_price), 2)
+            raw_tgt_pct = (pts_from_entry / primary_leg_pts) * 100.0
         progress_pct = round(max(0.0, min(100.0, r_progress * 100.0)), 1)
+        entry_to_target_pct = round(max(0.0, min(100.0, raw_tgt_pct)), 1)
 
-        if current_price <= sl_price if is_call else current_price >= sl_price:
-            milestone_label = "At / Below SL (-1.0R)"
-        elif progress_pct >= 100.0:
-            milestone_label = "100% Target Reached (+1.0R)"
-        elif progress_pct >= 90.0:
-            milestone_label = "90% Target Zone"
-        elif progress_pct >= 80.0:
-            milestone_label = "80% Target Zone"
-        elif progress_pct >= 70.0:
-            milestone_label = "70% Target Zone"
-        elif progress_pct >= 60.0:
-            milestone_label = "60% Primary Target Hit (+0.60R)"
-        elif progress_pct >= 50.0:
-            milestone_label = "50% Target Zone"
+        if (current_price <= sl_price) if is_call else (current_price >= sl_price):
+            milestone_label = "At / Invalidated SL (-1.0R)"
+        elif pts_from_entry <= 0:
+            milestone_label = "Below Entry (0% to Target)"
+        elif entry_to_target_pct >= 100.0:
+            milestone_label = "Primary Target (0.60R) Reached"
+        elif entry_to_target_pct >= 80.0:
+            milestone_label = f"{entry_to_target_pct}% to 0.60R Target"
+        elif entry_to_target_pct >= 50.0:
+            milestone_label = f"{entry_to_target_pct}% to 0.60R Target (Mid-Zone)"
         else:
-            milestone_label = "Active (0%–50% Zone)"
+            milestone_label = f"{entry_to_target_pct}% to 0.60R Target"
 
     return {
         "active": True,
@@ -89,6 +96,15 @@ def build_target_ladder(
         "entry": round(float(entry_price), 2),
         "sl": round(float(sl_price), 2),
         "risk_pts": round(float(risk_pts), 2),
+        "reward_60_pts": round(float(primary_leg_pts), 2),
+        "sl_to_60_pts": round(float(risk_pts + primary_leg_pts), 2),
+        "diff_pts": round(float(primary_leg_pts - risk_pts), 2),
+        "lot_size": int(lot_size or 65),
+        "risk_lot_val": round(float(risk_pts) * int(lot_size or 65), 2),
+        "reward_60_lot_val": round(float(primary_leg_pts) * int(lot_size or 65), 2),
+        "diff_lot_val": round(float(primary_leg_pts - risk_pts) * int(lot_size or 65), 2),
+        "pts_from_entry": pts_from_entry,
+        "entry_to_target_pct": entry_to_target_pct,
         "progress_pct": progress_pct,
         "milestone_label": milestone_label,
         "levels": levels,

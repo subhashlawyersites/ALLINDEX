@@ -720,6 +720,10 @@
                 <span data-sl-bar-txt>0.0%</span>
               </div>
               <div class="bar-track"><div class="bar-fill-sl" data-sl-bar></div></div>
+              <div class="meter-head" style="margin-top:8px; font-size:0.74rem; color:#cbd5e1;">
+                <span data-rr-summary>Risk: - | 60% Rwd: -</span>
+                <span data-rr-diff>Diff (65 qty): -</span>
+              </div>
             </div>
             <div class="meta-line" data-meta-line>Waiting for NIFTY 50 card state...</div>
           </div>
@@ -966,6 +970,9 @@
         dir,
         isShort,
         spot,
+        riskPts: Number(Math.abs(entry - sl).toFixed(2)),
+        reward60Pts: Number(Math.abs(exit60 - entry).toFixed(2)),
+        diffPts: Number((Math.abs(exit60 - entry) - Math.abs(entry - sl)).toFixed(2)),
         entry,
         target,
         sl,
@@ -1028,6 +1035,10 @@
             const el = card.querySelector(sel);
             if (el) el.textContent = "-";
           });
+          const rrSumClear = card.querySelector("[data-rr-summary]");
+          const rrDiffClear = card.querySelector("[data-rr-diff]");
+          if (rrSumClear) rrSumClear.textContent = "Risk: - | 60% Rwd: -";
+          if (rrDiffClear) rrDiffClear.textContent = "Diff (65 qty): -";
           const tBar = card.querySelector("[data-tgt-bar]");
           const sBar = card.querySelector("[data-sl-bar]");
           if (tBar) tBar.style.width = "0%";
@@ -1074,6 +1085,23 @@
         const slEl = card.querySelector("[data-lvl-sl]");
         const e60El = card.querySelector("[data-lvl-e60]");
         const e100El = card.querySelector("[data-lvl-e100]");
+        const rrSumEl = card.querySelector("[data-rr-summary]");
+        const rrDiffEl = card.querySelector("[data-rr-diff]");
+        if (rrSumEl || rrDiffEl) {
+          const lotQty = 65;
+          const rPts = Number.isFinite(Number(sig.riskPts)) ? Number(sig.riskPts) : Math.abs(entryNum - slNum);
+          const wPts = Number.isFinite(Number(sig.reward60Pts)) ? Number(sig.reward60Pts) : Math.abs(e60Num - entryNum);
+          const dPts = Number.isFinite(Number(sig.diffPts)) ? Number(sig.diffPts) : (wPts - rPts);
+          const dLot = dPts * lotQty;
+          if (rrSumEl) {
+            rrSumEl.textContent = `Risk: ${rPts.toFixed(2)} pts | 60% Rwd: ${wPts.toFixed(2)} pts`;
+          }
+          if (rrDiffEl) {
+            const sign = dPts >= 0 ? "+" : "";
+            const lotSign = dLot >= 0 ? "+" : "-";
+            rrDiffEl.textContent = `Diff: ${sign}${dPts.toFixed(2)} pts (${lotSign}₹${Math.abs(dLot).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+          }
+        }
         if (spotEl && Number.isFinite(spotNum)) spotEl.textContent = spotNum.toFixed(2);
         if (entryEl && Number.isFinite(entryNum)) entryEl.textContent = entryNum.toFixed(2);
         if (slEl && Number.isFinite(slNum)) slEl.textContent = slNum.toFixed(2);
