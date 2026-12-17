@@ -86,20 +86,37 @@ def append_lifecycle_event(
     inferred_date = raw_ts[:10] if len(raw_ts) >= 10 and raw_ts[4] == "-" and raw_ts[7] == "-" else ""
     sess_d = (session_date or inferred_date or now_ist.strftime("%Y-%m-%d")).strip()
 
+    # Keep only the active session_date so prior sessions are cleared before a new session starts
     all_events = [ev for ev in _load_events() if str(ev.get("session_date", "")) == sess_d]
     formatted_event_ts = format_event_ts_ist(raw_ts, sess_d, now_ist)
+    ev_type_up = str(event_type).upper()
+    dir_up = direction.upper() if isinstance(direction, str) and direction.strip() else None
+    price_val = float(price) if price is not None else None
+    idx_up = index_key.upper()
+
+    for existing in reversed(all_events):
+        if (
+            str(existing.get("index", "")).upper() == idx_up
+            and str(existing.get("session_date", "")) == sess_d
+            and str(existing.get("event_type", "")).upper() == ev_type_up
+            and str(existing.get("event_ts_ist", "")) == formatted_event_ts
+            and (existing.get("direction") or None) == dir_up
+            and existing.get("price") == price_val
+        ):
+            _save_events(all_events)
+            return existing
 
     record: dict[str, Any] = {
         "session_date": sess_d,
         "trade_id": trade_id,
-        "event_type": str(event_type).upper(),
+        "event_type": ev_type_up,
         "event_ts_ist": formatted_event_ts,
         "recorded_at_ist": now_ist.strftime("%Y-%m-%d %H:%M:%S IST"),
-        "direction": direction.upper() if isinstance(direction, str) and direction.strip() else None,
+        "direction": dir_up,
         "level_pct": level_pct,
-        "price": float(price) if price is not None else None,
+        "price": price_val,
         "message": message,
-        "index": index_key.upper(),
+        "index": idx_up,
     }
     all_events.append(record)
     _save_events(all_events)
@@ -110,8 +127,11 @@ def get_session_lifecycle_events(session_date: str | None = None, index_key: str
     events = _load_events()
     if not events:
         return []
-    target_date = (session_date or str(events[-1].get("session_date") or datetime.now(IST).strftime("%Y-%m-%d"))).strip()
+    today_ist = datetime.now(IST).strftime("%Y-%m-%d")
+    target_date = (session_date or today_ist).strip()
     filtered = [ev for ev in events if str(ev.get("session_date", "")) == target_date]
+    if len(filtered) != len(events):
+        _save_events(filtered)
     if index_key:
         idx_up = index_key.upper()
         filtered = [ev for ev in filtered if str(ev.get("index", "")).upper() == idx_up]
