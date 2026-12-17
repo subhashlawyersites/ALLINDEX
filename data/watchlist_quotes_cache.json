@@ -1,31 +1,49 @@
 {
-  "saved_at_ist": "2026-12-03 17:08:15 IST",
+  "saved_at_ist": "2026-12-17 20:22:30 IST",
   "quotes": {
-    "MCX:CRUDEOIL26DECFUT": {
-      "ltp": 7941,
-      "change": -152,
-      "change_pct": -1.88,
-      "high": 8129,
-      "low": 7940,
-      "prev_close": 8093,
+    "NSE:NIFTY50-INDEX": {
+      "ltp": 25660.25,
+      "change": -6.45,
+      "change_pct": -0.03,
+      "high": 25679.65,
+      "low": 25455.9,
+      "prev_close": 25666.7,
       "feed_status": "LIVE"
     },
-    "MCX:SILVER26DECFUT": {
-      "ltp": 159008,
-      "change": 4498,
-      "change_pct": 2.91,
-      "high": 159200,
-      "low": 155991,
-      "prev_close": 154510,
+    "NSE:NIFTYBANK-INDEX": {
+      "ltp": 63579.75,
+      "change": 328.8,
+      "change_pct": 0.52,
+      "high": 63702.7,
+      "low": 62860.15,
+      "prev_close": 63250.95,
+      "feed_status": "LIVE"
+    },
+    "NSE:FINNIFTY-INDEX": {
+      "ltp": 28552.8,
+      "change": -15.95,
+      "change_pct": -0.06,
+      "high": 28606.9,
+      "low": 28334.4,
+      "prev_close": 28568.75,
+      "feed_status": "LIVE"
+    },
+    "BSE:SENSEX-INDEX": {
+      "ltp": 83586.55,
+      "change": 49.23,
+      "change_pct": 0.06,
+      "high": 83669.79,
+      "low": 82946.72,
+      "prev_close": 83537.32,
       "feed_status": "LIVE"
     },
     "MCX:GOLDPETAL26DECFUT": {
-      "ltp": 12879,
-      "change": 190,
-      "change_pct": 1.5,
-      "high": 12957,
-      "low": 12627,
-      "prev_close": 12689,
+      "ltp": 12590,
+      "change": 122,
+      "change_pct": 0.98,
+      "high": 12680,
+      "low": 12556,
+      "prev_close": 12468,
       "feed_status": "LIVE"
     }
   }

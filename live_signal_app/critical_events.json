@@ -1,18 +1,10 @@
 [
   {
-    "id": "1796395570221_1",
-    "time": "2026-12-04 12:15 IST",
+    "id": "1797521276758_1",
+    "time": "2026-12-17 15:15 IST",
     "index": "NIFTY50",
-    "type": "MILESTONE_50PCT",
-    "severity": "good",
-    "message": "CALL reached 50% R target level (25714.52)"
-  },
-  {
-    "id": "1796395570275_2",
-    "time": "2026-12-04 12:15 IST",
-    "index": "NIFTY50",
-    "type": "EXIT_SL",
-    "severity": "bad",
-    "message": "CALL Stop-Loss hit @ 25745.5"
+    "type": "EXIT_EOD_1515",
+    "severity": "warn",
+    "message": "EOD 15:15 square-off @ 25643.3"
   }
 ]
