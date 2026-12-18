@@ -1365,7 +1365,7 @@ if (IDX_KEY === "SENSEX") {
   const topSpotEl = document.getElementById("topActiveFeedSpot");
   const topNum = topSpotEl ? parseFloat(String(topSpotEl.textContent || "").replace(/[^0-9.]/g, "")) : NaN;
   if (allottedTxt.includes("SENSEX") && Number.isFinite(topNum) && topNum > 10000) {
-    if (!Number.isFinite(displaySpot) || Math.abs(topNum - displaySpot) > 25) {
+    if (!Number.isFinite(displaySpot) || displaySpot <= 0 || Math.abs(topNum - displaySpot) >= 0.01) {
       displaySpot = topNum;
     }
   }
