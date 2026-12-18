@@ -1359,8 +1359,21 @@ div.reveal-value-text[data-revealed="1"] {
       window.syncLiveChartWithIndex(idx, liveNum, barStamp);
     }
 
-    const livePriceEl = document.querySelector(`[data-live-price="${IDX_KEY}"]`);
-    if (livePriceEl) livePriceEl.textContent = liveNum;
+    let displaySpot = _numSpot;
+if (IDX_KEY === "SENSEX") {
+  const allottedTxt = ((document.getElementById("topFeedAllottedText") || {}).textContent || "").toUpperCase();
+  const topSpotEl = document.getElementById("topActiveFeedSpot");
+  const topNum = topSpotEl ? parseFloat(String(topSpotEl.textContent || "").replace(/[^0-9.]/g, "")) : NaN;
+  if (allottedTxt.includes("SENSEX") && Number.isFinite(topNum) && topNum > 10000) {
+    if (!Number.isFinite(displaySpot) || Math.abs(topNum - displaySpot) > 25) {
+      displaySpot = topNum;
+    }
+  }
+}
+const livePriceEl = document.querySelector(`[data-live-price="${IDX_KEY}"]`);
+if (livePriceEl && Number.isFinite(displaySpot) && displaySpot > 0) {
+  livePriceEl.textContent = displaySpot.toFixed(2);
+}
 
     const lastCloseEl = document.querySelector(`[data-last-close="${IDX_KEY}"]`);
     if (lastCloseEl && idx.last_close != null) lastCloseEl.textContent = idx.last_close;
