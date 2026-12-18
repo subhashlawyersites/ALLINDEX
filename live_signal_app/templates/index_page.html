@@ -1855,3 +1855,26 @@ document.addEventListener("click", function (ev) {
   }, true);
 })();
 </script>
+
+<script>
+/* __SENSEX_NAVBAR_CARD_MIRROR__ */
+(function () {
+  function syncSensexCardFromNavbar() {
+    if (typeof IDX_KEY === "undefined" || String(IDX_KEY).toUpperCase() !== "SENSEX") return;
+    var allotted = (document.getElementById("topFeedAllottedText")?.textContent || "").toUpperCase();
+    if (!allotted.includes("SENSEX")) return;
+    var topEl = document.getElementById("topActiveFeedSpot");
+    if (!topEl) return;
+    var num = parseFloat(String(topEl.textContent || "").replace(/[^0-9.]/g, ""));
+    if (!Number.isFinite(num) || num <= 10000) return;
+    var formatted = num.toFixed(2);
+    document.querySelectorAll('[data-live-price="SENSEX"]').forEach(function (el) {
+      if (el.textContent !== formatted) el.textContent = formatted;
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    syncSensexCardFromNavbar();
+    setInterval(syncSensexCardFromNavbar, 1000);
+  });
+})();
+</script>

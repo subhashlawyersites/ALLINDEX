@@ -703,6 +703,7 @@
           <div class="card-hdr-right">
             <span class="alert-pill" data-alert-pill>READY</span>
             <button type="button" class="btn" data-sync-feed-btn>Sync Live Signal</button>
+            <button type="button" class="btn" data-reset-manual-btn title="Clear saved manual override and re-sync">Reset Manual</button>
             <button type="button" class="btn" data-card-popup-btn>Fullscreen Card</button>
           </div>
         </div>
@@ -895,6 +896,39 @@
         persistModels();
         recalcCard(spec.id);
       });
+
+      const resetBtn = el.querySelector("[data-reset-manual-btn]");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          const m = cardModels.get(spec.id);
+          if (!m) return;
+          m.manualLocked = false;
+          m.symbol = (document.getElementById("idxSel").value || "NIFTY50").toUpperCase();
+          m.lotQty = 65;
+          if (latestFeedRow) {
+            applyFeedRowToModel(m, latestFeedRow);
+          } else {
+            const baseSpot = Number.isFinite(currentSpot) && currentSpot > 0 ? currentSpot : 25641.65;
+            m.direction = "CALL";
+            m.entry = Number(baseSpot.toFixed(2));
+            m.sl = Number((baseSpot - 100).toFixed(2));
+            m.target = Number((baseSpot + 100).toFixed(2));
+            inpDir.value = m.direction;
+            inpEntry.value = m.entry;
+            inpSl.value = m.sl;
+            inpTarget.value = m.target;
+          }
+          inpLot.value = m.lotQty;
+          try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+            delete raw[spec.id];
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+          } catch (_) {}
+          persistModels();
+          recalcCard(spec.id);
+          if (typeof pollLiveFeed === "function") pollLiveFeed();
+        });
+      }
     }
 
     function applyFeedRowToModel(m, row) {
@@ -1169,6 +1203,11 @@
     }
 
     // 1. Read #topActiveFeedSpot from DOM or parent/opener navbar if present
+    /* __NAVBAR_SPOT_INSTANT_BRIDGE__ */
+    let _broadcastSpot = null;
+    let _broadcastTs = 0;
+    let _rafChartPending = false;
+
     function readNavbarSpotElement() {
       const docs = [document];
       try { if (window.parent && window.parent !== window && window.parent.document) docs.push(window.parent.document); } catch (_) {}
@@ -1177,15 +1216,71 @@
       for (const d of docs) {
         const el = d.getElementById("topActiveFeedSpot");
         if (!el) continue;
-        const rawText = (el.textContent || "").replace(/,/g, "").trim();
+        const rawText = (el.textContent || "").replace(/,/g, "").replace(/\?.*$/, "").trim();
         const attrNum = Number(el.dataset && el.dataset.prevNum);
         const parsed = Number.isFinite(Number(rawText)) && rawText !== "" ? Number(rawText) : attrNum;
         if (Number.isFinite(parsed) && parsed > 0) {
           return parsed;
         }
       }
+      if (_broadcastSpot != null && (Date.now() - _broadcastTs) < 15000) {
+        return _broadcastSpot;
+      }
+      try {
+        const raw = localStorage.getItem("allindex_navbar_spot_v1");
+        if (raw) {
+          const obj = JSON.parse(raw);
+          const p = Number(obj && obj.spot);
+          const t = Number(obj && obj.ts) || 0;
+          if (Number.isFinite(p) && p > 0 && (Date.now() - t) < 15000) {
+            return p;
+          }
+        }
+      } catch (_) {}
       return null;
     }
+
+    function scheduleChartRedraw(cardId) {
+      if (_rafChartPending) return;
+      _rafChartPending = true;
+      requestAnimationFrame(() => {
+        _rafChartPending = false;
+        if (cardId) drawCardChart(cardId);
+        else cardModels.forEach((_, id) => drawCardChart(id));
+      });
+    }
+
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        const ch = new BroadcastChannel("allindex_navbar_spot");
+        ch.onmessage = (ev) => {
+          const d = ev && ev.data;
+          const p = Number(d && d.spot);
+          if (!Number.isFinite(p) || p <= 0) return;
+          const activeIdx = String((document.getElementById("idxSel") || {}).value || "NIFTY50").toUpperCase();
+          if (d.index && String(d.index).toUpperCase() !== activeIdx) return;
+          _broadcastSpot = p;
+          _broadcastTs = Number(d.ts) || Date.now();
+          if (!simTimer) {
+            setSpotValue(p, "NAVBAR (SYNC)", _broadcastTs);
+            setConnectionLight("green", "NAVBAR LIVE");
+          }
+        };
+      } catch (_) {}
+    }
+
+    window.addEventListener("storage", (ev) => {
+      if (ev.key !== "allindex_navbar_spot_v1" || !ev.newValue || simTimer) return;
+      try {
+        const d = JSON.parse(ev.newValue);
+        const p = Number(d && d.spot);
+        if (!Number.isFinite(p) || p <= 0) return;
+        _broadcastSpot = p;
+        _broadcastTs = Number(d.ts) || Date.now();
+        setSpotValue(p, "NAVBAR (SYNC)", _broadcastTs);
+        setConnectionLight("green", "NAVBAR LIVE");
+      } catch (_) {}
+    });
 
     function setConnectionLight(state, label) {
       document.getElementById("tlRedLamp").classList.toggle("is-on", state === "red");
@@ -1412,12 +1507,27 @@
     const initialNav = readNavbarSpotElement();
     if (initialNav != null) setSpotValue(initialNav, "NAVBAR (#topActiveFeedSpot)", Date.now());
     pollLiveFeed();
-    setInterval(() => {
-      const navVal = readNavbarSpotElement();
-      if (navVal != null && navVal !== currentSpot && !simTimer) {
-        setSpotValue(navVal, "NAVBAR (#topActiveFeedSpot)", Date.now());
-      }
-    }, 350);
+    /* __CUSTOM_ODO_SUBSEC_BRIDGE__ */
+    let _lastBridgeTickAt = 0;
+    let _rafBridgeBusy = false;
+
+    function pumpNavbarSpotRaf() {
+      if (_rafBridgeBusy) return;
+      _rafBridgeBusy = true;
+      requestAnimationFrame(() => {
+        _rafBridgeBusy = false;
+        if (!document.hidden && !simTimer) {
+          const navVal = readNavbarSpotElement();
+          if (navVal != null && navVal !== currentSpot) {
+            _lastBridgeTickAt = Date.now();
+            setSpotValue(navVal, "NAVBAR (RAF)", _lastBridgeTickAt);
+            setConnectionLight("green", "NAVBAR LIVE");
+          }
+        }
+        setTimeout(pumpNavbarSpotRaf, 40);
+      });
+    }
+    pumpNavbarSpotRaf();
     (function startNeedleAliveMotion() {
       if (window.__customOdoNeedleLoop) return;
       window.__customOdoNeedleLoop = true;
@@ -1460,7 +1570,11 @@
       requestAnimationFrame(tick);
     })();
 
-    setInterval(pollLiveFeed, 1500);
+    setInterval(() => {
+      if ((Date.now() - _lastBridgeTickAt) > 4000) {
+        pollLiveFeed();
+      }
+    }, 5000);
   })();
   </script>
 </body>
